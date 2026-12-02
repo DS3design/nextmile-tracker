@@ -17,7 +17,7 @@ OUT = os.path.join(ROOT, 'docs', 'fw')
 PUB_H = os.path.join(FW, 'src', 'ota_pubkey.h')
 KEY = os.path.expanduser(os.environ.get('NEXTMILE_OTA_KEY', '~/.nextmile/ota_signing_key.pem'))
 BASE = 'https://ds3design.github.io/nextmile-tracker/fw/'
-ENVS = [('firmware', 'cyd_ili9341'), ('firmware', 'cyd_st7789'), ('firmware-crowpanel7', 'crowpanel7')]
+ENVS = [('firmware', 'cyd_ili9341'), ('firmware', 'cyd_ili9341_flip'), ('firmware', 'cyd_st7789'), ('firmware-crowpanel7', 'crowpanel7')]
 PIO = os.path.expanduser('~/.local/bin/pio') if os.path.exists(os.path.expanduser('~/.local/bin/pio')) else 'pio'
 
 
