@@ -163,8 +163,12 @@ void replaceYear(int year, const std::vector<Act>& all) {
 
 void mergeWindow(int year, int32_t since, const std::vector<Act>& recent) {
   newYear(year);
+  // Non-empty results only prove coverage back to their oldest entry (a full page
+  // may stop short of since); empty results cover the whole window.
+  int32_t cutoff = since;
+  for (const Act& a : recent) cutoff = min(cutoff, a.local);
   for (size_t i = 0; i < runs.size();) {
-    bool keep = runs[i].local < since;
+    bool keep = runs[i].local < cutoff;
     for (const Act& a : recent) keep = keep || (a.id == runs[i].id && a.counts && a.year == year);
     if (keep) i++;
     else runs.erase(runs.begin() + i);
