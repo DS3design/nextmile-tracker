@@ -551,9 +551,15 @@ void factoryReset() {
 uint16_t* photo = nullptr;
 int phXOff = 0, phYOff = 0;  // centering for scaled-down photos
 int photoDraw(JPEGDRAW* p) {
-  for (int y = 0; y < p->iHeight && p->y + phYOff + y < 480; y++)
-    for (int x = 0; x < p->iWidth && p->x + phXOff + x < 800; x++)
-      photo[(p->y + phYOff + y) * 800 + p->x + phXOff + x] = p->pPixels[y * p->iWidth + x];
+  for (int y = 0; y < p->iHeight; y++) {
+    int dy = p->y + phYOff + y;
+    if (dy < 0 || dy >= 480) continue;
+    for (int x = 0; x < p->iWidth; x++) {
+      int dx = p->x + phXOff + x;
+      if (dx < 0 || dx >= 800) continue;
+      photo[dy * 800 + dx] = p->pPixels[y * p->iWidth + x];
+    }
+  }
   return 1;
 }
 
@@ -1553,7 +1559,8 @@ void setup() {
   setenv("TZ", app::cfg.tz.c_str(), 1);
   tzset();
   if (!LittleFS.begin(false)) Serial.println("LittleFS mount failed; skipping intro");
-  sdScan();
+  // SD uses GPIO4/5/6/8, which the V3 board wired to LCD data lines — scanning there would blank the display.
+  if (board::version() == board::V1) sdScan();
   if (!sdPhotos.empty() && sdSlideNext()) {
     // slideshow replaces the uploaded photo
   } else loadPhoto();
