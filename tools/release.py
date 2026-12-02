@@ -17,7 +17,7 @@ OUT = os.path.join(ROOT, 'docs', 'fw')
 PUB_H = os.path.join(FW, 'src', 'ota_pubkey.h')
 KEY = os.path.expanduser(os.environ.get('NEXTMILE_OTA_KEY', '~/.nextmile/ota_signing_key.pem'))
 BASE = 'https://ds3design.github.io/nextmile-tracker/fw/'
-ENVS = [('firmware', 'cyd_ili9341'), ('firmware', 'cyd_ili9341_flip'), ('firmware', 'cyd_st7789'), ('firmware-crowpanel7', 'crowpanel7')]
+ENVS = ['cyd_ili9341', 'cyd_st7789']
 PIO = os.path.expanduser('~/.local/bin/pio') if os.path.exists(os.path.expanduser('~/.local/bin/pio')) else 'pio'
 
 
@@ -44,16 +44,14 @@ def keygen():
 
 def publish(version):
     key = serialization.load_pem_private_key(open(KEY, 'rb').read(), None)
-    for fwdir in {d for d, _ in ENVS}:
-        ini = os.path.join(ROOT, fwdir, 'platformio.ini')
-        s = open(ini).read()
-        open(ini, 'w').write(re.sub(r'-DFW_VERSION=\d+', f'-DFW_VERSION={version}', s))
+    ini = os.path.join(FW, 'platformio.ini')
+    s = open(ini).read()
+    open(ini, 'w').write(re.sub(r'-DFW_VERSION=\d+', f'-DFW_VERSION={version}', s))
     os.makedirs(OUT, exist_ok=True)
     builds = {}
-    for fwdir, env in ENVS:
-        fw = os.path.join(ROOT, fwdir)
-        subprocess.check_call([PIO, 'run', '-e', env], cwd=fw)
-        data = open(os.path.join(fw, '.pio', 'build', env, 'firmware.bin'), 'rb').read()
+    for env in ENVS:
+        subprocess.check_call([PIO, 'run', '-e', env], cwd=FW)
+        data = open(os.path.join(FW, '.pio', 'build', env, 'firmware.bin'), 'rb').read()
         digest = hashlib.sha256(data).digest()
         sig = key.sign(digest, ec.ECDSA(utils.Prehashed(hashes.SHA256())))
         name = f'{env}-v{version}.bin'
