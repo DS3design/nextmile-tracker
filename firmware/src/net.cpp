@@ -19,6 +19,7 @@ int call(const Req& r, JsonDocument& doc) {
   http.setTimeout(15000);
   if (!http.begin(client, r.url)) return -1;
   if (r.auth.length()) http.addHeader("Authorization", r.auth);
+  if (r.extraName.length()) http.addHeader(r.extraName, r.extraValue);
   http.addHeader("Accept", r.accept);
   int code;
   if (strcmp(r.method, "GET") == 0) {

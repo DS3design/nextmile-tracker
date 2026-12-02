@@ -44,12 +44,19 @@ uint32_t expAt = 0;
 #define WAHOO_CLIENT_ID ""
 #define WAHOO_CLIENT_SECRET ""
 #endif
+#ifndef SUUNTO_CLIENT_ID
+#define SUUNTO_CLIENT_ID ""
+#define SUUNTO_CLIENT_SECRET ""
+#define SUUNTO_SUBSCRIPTION_KEY ""
+#endif
 
 const char* IV_API = "https://intervals.icu/api/v1/athlete/0";
 const char* WHOOP_API = "https://api.prod.whoop.com";
 const char* OURA_API = "https://api.ouraring.com";
 const char* WITHINGS_API = "https://wbsapi.withings.net";
 const char* WAHOO_API = "https://api.wahooligan.com";
+const char* SUUNTO_OAUTH = "https://cloudapi-oauth.suunto.com";
+const char* SUUNTO_API = "https://cloudapi.suunto.com";
 const char* GOOGLE_SCOPE = "https://www.googleapis.com/auth/googlehealth.activity_and_fitness.readonly";
 const char* GARMIN = "https://personal.connectapi.garmin.com";
 const char* POLAR = "https://www.polaraccesslink.com/v3";
@@ -165,6 +172,9 @@ src::Result oauthToken(const String& form) {
   } else if (k == src::POLAR) {
     r.url = "https://polarremote.com/v2/oauth2/token";
     r.auth = basic(POLAR_CLIENT_ID, POLAR_CLIENT_SECRET);
+  } else if (k == src::SUUNTO) {
+    r.url = String(SUUNTO_OAUTH) + "/oauth/token";
+    r.auth = basic(SUUNTO_CLIENT_ID, SUUNTO_CLIENT_SECRET);
   } else if (k == src::COROS) {
     r.url = String(COROS_ISSUER) + "/oauth2/token";
     r.body += String("&client_id=") + COROS_CLIENT_ID;
@@ -236,6 +246,10 @@ src::Result get(const String& url, JsonDocument& doc, JsonDocument* filter = nul
   q.url = url;
   q.filter = filter;
   q.auth = k == src::INTERVALS ? basic("API_KEY", garminKey.c_str()) : "Bearer " + at;
+  if (k == src::SUUNTO) {
+    q.extraName = "Ocp-Apim-Subscription-Key";
+    q.extraValue = SUUNTO_SUBSCRIPTION_KEY;
+  }
   int c = net::call(q, doc);
   if (c == 401 && k != src::POLAR && k != src::INTERVALS) {
     if ((r = ensureToken(true)) != src::OK) return r;
@@ -572,6 +586,51 @@ src::Result fetchWahoo(time_t from, time_t to, uint8_t kinds, std::vector<Act>& 
   return src::OK;
 }
 
+// Suunto activity ids: 1 running, 22 trail, 53 treadmill; 0 walking, 11 hiking, 24 nordic walking.
+// workoutKey is a 24-hex string, so derive the numeric id from the start time (epoch ms is unique enough).
+src::Result fetchSuunto(time_t from, time_t to, uint8_t kinds, std::vector<Act>& out) {
+  JsonDocument filter;
+  JsonObject f = filter[0].to<JsonObject>();
+  f["workoutKey"] = f["activityId"] = f["startTime"] = f["timeOffsetInMinutes"] = true;
+  f["totalTime"] = f["totalDistance"] = true;
+  const int per = 50;
+  for (int off = 0; off < 2000; off += per) {
+    JsonDocument doc;
+    src::Result r = get(String(SUUNTO_API) + "/v3/workouts?limit=" + per + "&offset=" + off, doc, &filter);
+    if (r != src::OK) return r;
+    JsonArray a = doc.as<JsonArray>();
+    bool older = false;
+    for (JsonObject o : a) {
+      int64_t ms = o["startTime"] | 0LL;
+      if (!ms) continue;
+      int offMin = o["timeOffsetInMinutes"] | 0;
+      time_t utc = (time_t)(ms / 1000) - offMin * 60;  // shift so localtime_r lands on the watch's local wall clock
+      if (utc < from) {
+        older = true;
+        continue;
+      }
+      if (utc > to) continue;
+      int t = o["activityId"] | -1;
+      bool run = t == 1 || t == 22 || t == 53, walk = t == 0 || t == 11 || t == 24;
+      Act x;
+      struct tm lt;
+      localtime_r(&utc, &lt);
+      x.id = ms;
+      x.m = o["totalDistance"] | 0.0f;
+      x.s = (uint32_t)(o["totalTime"] | 0.0f);
+      x.local = (int32_t)(acts::daysFromCivil(lt.tm_year + 1900, lt.tm_mon + 1, lt.tm_mday) * 86400 + lt.tm_hour * 3600 +
+                          lt.tm_min * 60 + lt.tm_sec);
+      x.year = lt.tm_year + 1900;
+      x.counts = ((kinds & 1) && run) || ((kinds & 2) && walk);
+      const char* def = t == 53 ? "Treadmill Run" : t == 22 ? "Trail Run" : run ? "Run" : t == 11 ? "Hike" : walk ? "Walk" : "Workout";
+      strlcpy(x.name, def, sizeof x.name);
+      out.push_back(x);
+    }
+    if (older || a.size() < (size_t)per) break;
+  }
+  return src::OK;
+}
+
 src::Result fetchRange(time_t from, time_t to, uint8_t kinds, std::vector<Act>& out) {
   src::Result r = src::OK;
   switch (k) {
@@ -583,6 +642,7 @@ src::Result fetchRange(time_t from, time_t to, uint8_t kinds, std::vector<Act>& 
     case src::OURA: return fetchOura(localDay(from), localDay(to + 86400), kinds, out);
     case src::WITHINGS: return fetchWithings(localDay(from), localDay(to), kinds, out);
     case src::WAHOO: return fetchWahoo(from, to + 86400, kinds, out);
+    case src::SUUNTO: return fetchSuunto(from, to + 86400, kinds, out);
     default: return src::CONFIG;
   }
 }
@@ -826,11 +886,12 @@ const char* label(Kind x) {
     case GOOGLE: return "Fitbit / Pixel Watch";
     case APPLE: return "Apple Watch";
     case COROS: return "COROS";
-    case INTERVALS: return "intervals.icu (Suunto, Zwift & more)";
+    case INTERVALS: return "intervals.icu (Zwift & more)";
     case WHOOP: return "WHOOP";
     case OURA: return "Oura Ring";
     case WITHINGS: return "Withings";
     case WAHOO: return "Wahoo";
+    case SUUNTO: return "Suunto";
     default: return "your watch";
   }
 }
@@ -844,6 +905,7 @@ bool available(Kind x) {
     case OURA: return strlen(OURA_CLIENT_ID) && strlen(OURA_CLIENT_SECRET);
     case WITHINGS: return strlen(WITHINGS_CLIENT_ID) && strlen(WITHINGS_CLIENT_SECRET);
     case WAHOO: return strlen(WAHOO_CLIENT_ID) && strlen(WAHOO_CLIENT_SECRET);
+    case SUUNTO: return strlen(SUUNTO_CLIENT_ID) && strlen(SUUNTO_CLIENT_SECRET) && strlen(SUUNTO_SUBSCRIPTION_KEY);
     case GARMIN:
     case APPLE:
     case COROS:
@@ -864,7 +926,8 @@ bool linked() {
     case WHOOP:
     case OURA:
     case WITHINGS:
-    case WAHOO: return rt.length() > 0;
+    case WAHOO:
+    case SUUNTO: return rt.length() > 0;
     default: return false;
   }
 }
@@ -904,6 +967,9 @@ String authorizeUrl(Kind x, const String& state) {
     case WAHOO:
       return String(WAHOO_API) + "/oauth/authorize?response_type=code&client_id=" + WAHOO_CLIENT_ID + "&redirect_uri=" +
              redirectUri() + "&scope=" + net::urlEncode("user_read workouts_read offline_data") + "&state=" + st;
+    case SUUNTO:
+      return String(SUUNTO_OAUTH) + "/oauth/authorize?response_type=code&client_id=" + SUUNTO_CLIENT_ID + "&redirect_uri=" +
+             redirectUri() + "&state=" + st;
     default: return "";
   }
 }
@@ -947,6 +1013,26 @@ Result exchange(Kind x, const String& code, const String& scope) {
       f.trim();
       l.trim();
       if (f.length()) name = f + (l.length() ? " " + l.substring(0, 1) + "." : "");
+    }
+  }
+  if (r == OK && x == SUUNTO) {
+    // Access token is a JWT; its "user" claim is the athlete's Suunto username.
+    int dot = at.indexOf('.');
+    int dot2 = dot < 0 ? -1 : at.indexOf('.', dot + 1);
+    if (dot2 > dot) {
+      String p = at.substring(dot + 1, dot2);
+      p.replace('-', '+');
+      p.replace('_', '/');
+      while (p.length() % 4) p += '=';
+      size_t n = 0;
+      mbedtls_base64_decode(nullptr, 0, &n, (const unsigned char*)p.c_str(), p.length());
+      std::vector<unsigned char> buf(n + 1);
+      JsonDocument d;
+      if (n && mbedtls_base64_decode(buf.data(), buf.size(), &n, (const unsigned char*)p.c_str(), p.length()) == 0 &&
+          !deserializeJson(d, (const char*)buf.data(), n)) {
+        String u = d["user"] | "";
+        if (u.length()) name = u;
+      }
     }
   }
   if (r != OK) {
@@ -1029,6 +1115,11 @@ Result sync(int year, bool full, uint8_t kinds) {
   if (acts::totals().year != year) full = true;
   std::vector<Act> v;
   Result r;
+  time_t w0 = time(nullptr) - 30 * 86400;
+  struct tm wlt;
+  localtime_r(&w0, &wlt);
+  int32_t winSince = (int32_t)(acts::daysFromCivil(wlt.tm_year + 1900, wlt.tm_mon + 1, wlt.tm_mday) * 86400 +
+                               wlt.tm_hour * 3600 + wlt.tm_min * 60 + wlt.tm_sec);
   switch (k) {
     case STRAVA:
       r = full ? fetchStrava(acts::localYearStart(year) - 86400, 0, 30, kinds, v) : fetchStrava(0, 0, 1, kinds, v);
@@ -1042,7 +1133,7 @@ Result sync(int year, bool full, uint8_t kinds) {
       localtime_r(&from, &t);
       r = fetchGoogle(ymd(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday), ymd(year + 1, 1, 1), kinds, v);
       if (r == OK && !full) {
-        acts::mergeWindow(year, v);
+        acts::mergeWindow(year, winSince, v);
         return OK;
       }
       break;
@@ -1051,7 +1142,7 @@ Result sync(int year, bool full, uint8_t kinds) {
       time_t now = time(nullptr);
       r = fetchCoros(full ? acts::localYearStart(year) : now - 30 * 86400, now, kinds, v);
       if (r == OK && !full) {
-        acts::mergeWindow(year, v);
+        acts::mergeWindow(year, winSince, v);
         return OK;
       }
       break;
@@ -1060,11 +1151,12 @@ Result sync(int year, bool full, uint8_t kinds) {
     case WHOOP:
     case OURA:
     case WITHINGS:
-    case WAHOO: {
+    case WAHOO:
+    case SUUNTO: {
       time_t now = time(nullptr);
       r = fetchRange(full ? acts::localYearStart(year) : now - 30 * 86400, now, kinds, v);
       if (r == OK && !full) {
-        acts::mergeWindow(year, v);
+        acts::mergeWindow(year, winSince, v);
         return OK;
       }
       break;
@@ -1077,7 +1169,7 @@ Result sync(int year, bool full, uint8_t kinds) {
   }
   if (r != OK) return r;
   if (full) acts::replaceYear(year, v);
-  else acts::mergeWindow(year, v);
+  else acts::mergeWindow(year, winSince, v);
   return OK;
 }
 
@@ -1091,7 +1183,7 @@ Result syncLastYear(int year, uint8_t kinds) {
   Result r;
   if (k == STRAVA) r = fetchStrava(acts::localYearStart(year) - 86400, acts::localYearStart(year + 1) + 86400, 30, kinds, v);
   else if (k == GARMIN) r = fetchGarmin(ymd(year, 1, 1), ymd(year, 12, 31), 30, kinds, v);
-  else if (k == INTERVALS || k == WHOOP || k == OURA || k == WITHINGS || k == WAHOO)
+  else if (k == INTERVALS || k == WHOOP || k == OURA || k == WITHINGS || k == WAHOO || k == SUUNTO)
     r = fetchRange(acts::localYearStart(year), acts::localYearStart(year + 1) - 86400, kinds, v);
   else if (k == COROS) r = fetchCoros(acts::localYearStart(year), acts::localYearStart(year + 1) - 86400, kinds, v);
   else r = fetchGoogle(ymd(year, 1, 1), ymd(year + 1, 1, 1), kinds, v);

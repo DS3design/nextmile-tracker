@@ -205,12 +205,12 @@ void handleSave() {
 // Step 1 of linking: pick a brand. The script tacks the phone's time zone onto each link for the new-year reset.
 void handleLink() {
   String b = F("<p>Which watch or app records your runs?</p>");
-  const src::Kind order[] = {src::GARMIN, src::APPLE, src::COROS, src::GOOGLE, src::POLAR, src::WHOOP, src::OURA, src::WITHINGS, src::WAHOO, src::INTERVALS, src::STRAVA};
+  const src::Kind order[] = {src::GARMIN, src::APPLE, src::COROS, src::GOOGLE, src::POLAR, src::SUUNTO, src::WHOOP, src::OURA, src::WITHINGS, src::WAHOO, src::INTERVALS, src::STRAVA};
   for (src::Kind k : order) {
     if (!src::available(k)) continue;
     b += "<a class='btn ghost' href='/go?k=" + String((int)k) + "'>" + src::label(k) + "</a>";
   }
-  b += F("<p class=dim>Suunto, Zwift or something else? Connect it to a free intervals.icu account, then pick "
+  b += F("<p class=dim>Zwift or something else? Connect it to a free intervals.icu account, then pick "
          "intervals.icu here. More brands arrive in free updates.</p><script>"
          "var z='';try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}"
          "document.querySelectorAll('a[href^=\"/go\"]').forEach(function(a){a.href+='&tz='+encodeURIComponent(z)+"
@@ -278,7 +278,7 @@ void handleIntervals() {
   }
   sendPage("Link intervals.icu",
            F("<ol><li>Make a free account at intervals.icu and connect your watch under <b>Settings &rarr; Connections</b> "
-             "(Garmin, COROS, Suunto, Polar, Wahoo and more).</li><li>On the same Settings page, scroll to <b>Developer "
+             "(Garmin, COROS, Polar, Wahoo and more).</li><li>On the same Settings page, scroll to <b>Developer "
              "Settings</b> and generate an <b>API key</b>, then copy it.</li><li>Come back here, paste it below and tap "
              "<b>Link</b>.</li></ol>"
              "<a class='btn ghost' target=_blank href='https://intervals.icu/settings'>Open intervals.icu</a>"

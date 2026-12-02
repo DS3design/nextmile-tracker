@@ -779,7 +779,6 @@ void setup() {
   lcd.setBrightness(0);
   lcd.fillScreen(TFT_BLACK);
   lcd.fillRect(0, 0, 2, 1, TFT_RED);  // confetti needs to read the screen back
-  Serial.printf("readback %04x (want f800)\n", (unsigned)lcd.readPixel(1, 0));
   lcd.fillRect(0, 0, 2, 1, TFT_BLACK);
   ui::init();
 

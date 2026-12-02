@@ -67,6 +67,35 @@ def esptool_write(port, images, log, baud='460800', chip='esp32'):
         sys.stdout, sys.stderr = oldout, olderr
 
 
+def detect_chip_kind(port, log):
+    """Ask esptool what chip is on the port. Returns 'esp32', 'esp32s3', ... or None."""
+    lines = []
+
+    class Cap:
+        def write(self, s):
+            lines.append(s)
+        def flush(self):
+            pass
+
+    oldout, olderr = sys.stdout, sys.stderr
+    sys.stdout, sys.stderr = Cap(), Cap()
+    try:
+        esptool.main(['--port', port, 'flash-id'])
+    except SystemExit:
+        pass
+    except Exception as e:
+        log(f'chip detect error: {e}')
+    finally:
+        sys.stdout, sys.stderr = oldout, olderr
+    txt = '\n'.join(lines)
+    m = re.search(r'(?:Detecting chip type\.\.\.|Chip is)\s*(ESP32[\w-]*)', txt, re.I)
+    if m:
+        kind = m.group(1).lower().replace('-', '')
+        log(f'chip on {port}: {kind}')
+        return kind
+    return None
+
+
 def reset_and_read(port, seconds, log):
     """Reset the board and read serial lines for `seconds`. Returns lines."""
     s = serial.Serial()
@@ -178,6 +207,14 @@ class App(tk.Tk):
                     ok, msg = payload
                     if ok:
                         self.flip_btn.config(state='normal')
+                elif kind == 'board':
+                    vals = list(self.board_menu['values'])
+                    for i, v in enumerate(vals):
+                        if v.split(' - ')[0] == payload:
+                            self.board_menu.current(i)
+                            self._fill_fw()
+                            self.status_var.set(f'Detected board: {v.split(" - ", 1)[1]}.')
+                            break
                 elif kind == 'detected':
                     fw_id = payload
                     self._select_fw(fw_id)
@@ -230,10 +267,22 @@ class App(tk.Tk):
 
     def _detect_work(self):
         port = self._port()
-        b = self._board()
+        sel = self.board_var.get().split(' - ')[0]
+        kind = detect_chip_kind(port, self.log)
+        if kind:
+            for bid, bd in self.boards.items():
+                if bd.get('chip', 'esp32') == kind and bid != sel:
+                    self.work_q.put(('board', bid))
+                    sel = bid
+                    break
+        b = self.boards[sel]
         probe = b.get('probe')
         if not probe:
-            self.work_q.put(('status', 'This board has no detection probe - pick the firmware manually.'))
+            if kind and b.get('chip', 'esp32') == kind:
+                fw = b['firmwares'][0]
+                self.work_q.put(('detected', fw['id']))
+            else:
+                self.work_q.put(('status', 'This board has no detection probe - pick the firmware manually.'))
             self.work_q.put(('done', (True, '')))
             return
         try:

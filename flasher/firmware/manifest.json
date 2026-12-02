@@ -21,6 +21,21 @@
         { "id": "cyd_ili9341", "name": "ILI9341 panel", "file": "cyd/firmware_ili9341.bin" },
         { "id": "cyd_ili9341_flip", "name": "ILI9341 panel, rotated 180", "file": "cyd/firmware_ili9341_flip.bin" }
       ]
+    },
+    {
+      "id": "crowpanel7",
+      "name": "CrowPanel Advance 7in (Next Mile Tracker 2.0)",
+      "chip": "esp32s3",
+      "app_offset": "0x10000",
+      "base": [
+        ["0x0", "crowpanel7/bootloader.bin"],
+        ["0x8000", "crowpanel7/partitions.bin"],
+        ["0xe000", "crowpanel7/boot_app0.bin"],
+        ["0x810000", "crowpanel7/littlefs.bin"]
+      ],
+      "firmwares": [
+        { "id": "crowpanel7", "name": "Next Mile Tracker 2.0", "file": "crowpanel7/firmware.bin" }
+      ]
     }
   ]
 }
