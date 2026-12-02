@@ -4,7 +4,7 @@
 
 namespace src {
 
-enum Kind : uint8_t { NONE = 0, STRAVA, GARMIN, POLAR, GOOGLE, APPLE, COROS, INTERVALS, WHOOP, OURA, WITHINGS, WAHOO };
+enum Kind : uint8_t { NONE = 0, STRAVA, GARMIN, POLAR, GOOGLE, APPLE, COROS, INTERVALS, WHOOP, OURA, WITHINGS, WAHOO, SUUNTO };
 enum Result { OK, NET, AUTH, RATE, SCOPE, CONFIG };
 
 void begin();

@@ -4,6 +4,8 @@
 #include <JPEGDEC.h>
 #include <LittleFS.h>
 #include <Preferences.h>
+#include <SD.h>
+#include <SPI.h>
 #include <WiFi.h>
 #include <WiFiManager.h>
 #include <time.h>
@@ -26,7 +28,7 @@
 
 namespace {
 
-enum class Screen { None, WifiList, WifiPass, WifiPhone, Joining, Connecting, Clock, WifiRetry, Link, Main, Together, Night, Settings, Scan, Entry, NotConfigured };
+enum class Screen { None, WifiList, WifiPass, WifiPhone, Joining, Connecting, Clock, WifiRetry, Link, Main, Weather, Together, Night, Settings, Scan, Entry, NotConfigured };
 
 const uint32_t RECENT_EVERY_MS = 30UL * 60 * 1000;
 const uint32_t FULL_EVERY_MS = 24UL * 60 * 60 * 1000;
@@ -47,7 +49,7 @@ enum SetTab { T_GOAL, T_RUN, T_SCR, T_LED, T_WX, T_SYS };
 const char* const SET_TABS[] = {"GOAL", "RUNNERS", "SCREEN", "LIGHTS", "WEATHER", "SYSTEM"};
 enum SetId {
   S_PICK, S_NAME, S_GOAL, S_KINDS, S_LINK, S_DUO, S_SHARED, S_THEME, S_THEME2, S_BRIGHT, S_ADIM, S_NIGHT, S_PHOTO,
-  S_LEDON, S_LEDFX, S_LEDN, S_PLACE, S_TZ, S_WIFI, S_OTA, S_SYNC, S_PHONE, S_ERASE
+  S_LEDON, S_LEDFX, S_LEDN, S_BUZZ, S_PLACE, S_PLACE2, S_TZ, S_WIFI, S_OTA, S_SYNC, S_PHONE, S_ERASE
 };
 ui::SetRow setRows[9];
 int setIds[9], setCount = 0, setTab = 0, setRunner = 0;
@@ -96,7 +98,9 @@ struct Runner {
   int32_t statDay = 0;  // local day number those were counted on
 };
 Runner run[2];
-bool together = false;  // two-runner mode: showing the combined miles
+int soloRunner = -1;  // duo tap cycle: -1 both, 0 runner 1 fullscreen, 1 runner 2 fullscreen; next tap opens settings, then back to both
+bool wxOpen = false, wxTabHourly = false;  // full-screen weather page, 10-day vs hourly tab
+int wxRunner = 0;  // whose weather the open weather page shows
 
 const char* key(const char* k, int i) {  // per-runner prefs key: runner 2 gets a "1" on the end
   static char b[16];
@@ -162,26 +166,56 @@ int jpegDraw(JPEGDRAW* p) {
   return 1;
 }
 
+// Intro frames decode straight into a raw RGB565 framebuffer (strided MCU-tile
+// writes) so playback can flip between two scanout buffers instead of drawing
+// through the UI framebuffer.
+static uint8_t* rawFb = nullptr;
+static int rawX0 = 0, rawY0 = 0, rawW = 0;
+
+int jpegDrawRaw(JPEGDRAW* p) {
+  // Write mirrored: the display scanout is rotated 180 deg (board upside-down
+  // in the 2.0 case), so decoding each tile flipped both ways lands the frame
+  // in scanout order with no separate reverse-copy pass.
+  static int rawH = 0;
+  if (!rawH) rawH = lcd.height();
+  for (int j = 0; j < p->iHeight; j++) {
+    uint16_t* dst = (uint16_t*)rawFb + (rawH - 1 - (rawY0 + p->y + j)) * rawW + (rawW - (rawX0 + p->x + p->iWidth));
+    const uint16_t* srcp = (const uint16_t*)p->pPixels + j * p->iWidth;
+    for (int k = 0; k < p->iWidth; k++) dst[k] = srcp[p->iWidth - 1 - k];
+  }
+  return 1;
+}
+
+extern "C" uint8_t* lgfx_rgb_scanout_fb();
+extern "C" void lgfx_rgb_flip_scanout(uint8_t* fb);
+extern "C" void lgfx_rgb_flip_scanout_direct(uint8_t* fb);
+extern "C" void lgfx_rgb_present();
+
 // Draws the JPEG centred on the screen.
-bool drawJpeg(uint8_t* buf, size_t len) {
+bool drawJpeg(uint8_t* buf, size_t len, int scaleOpt = 0) {
   if (!jpeg.openRAM(buf, len, jpegDraw)) return false;
-  jpegXOffset = (lcd.width() - jpeg.getWidth()) / 2;
-  jpegYOffset = (lcd.height() - jpeg.getHeight()) / 2;
+  const int shift = scaleOpt == JPEG_SCALE_HALF ? 1 : scaleOpt == JPEG_SCALE_QUARTER ? 2 : scaleOpt == JPEG_SCALE_EIGHTH ? 3 : 0;
+  jpegXOffset = (lcd.width() - (jpeg.getWidth() >> shift)) / 2;
+  jpegYOffset = (lcd.height() - (jpeg.getHeight() >> shift)) / 2;
   jpeg.setPixelType(RGB565_BIG_ENDIAN);
   lcd.startWrite();
-  jpeg.decode(0, 0, 0);
+  jpeg.decode(0, 0, scaleOpt);
   lcd.endWrite();
   jpeg.close();
   return true;
 }
 
-int32_t touchX = 0, touchY = 0;
+int32_t touchX = 0, touchY = 0, pressX = 0, pressY = 0;
 
 bool touched() {
   int32_t x, y;
   if (!lcd.getTouch(&x, &y)) return false;
 #if defined(PANEL_ST7789)
   y = lcd.height() - 1 - y;  // 2-USB boards: touch Y runs bottom-to-top
+#else
+  // board mounts rotated 180 deg in the 2.0 case: invert both touch axes
+  x = lcd.width() - 1 - x;
+  y = lcd.height() - 1 - y;
 #endif
   touchX = x;
   touchY = y;
@@ -196,7 +230,9 @@ void fade(int from, int to, int ms) {
   }
 }
 
-// intro.bin: u32 frame count, u32 fps, u32 sizes[count], then the JPEG frames (800x450, letterboxed).
+// intro.bin: u32 frame count, u32 fps, u32 sizes[count], then the JPEG frames (560x315,
+// shown centered). Frames decode into one of two PSRAM buffers while the LCD DMA scans
+// out the other; the scanout source flips at the next vsync, so a frame is always whole.
 bool playIntro() {
   File f = LittleFS.open("/intro.bin", "r");
   if (!f) return false;
@@ -207,21 +243,50 @@ bool playIntro() {
   uint32_t maxSize = 0;
   for (uint32_t s : sizes) maxSize = max(maxSize, s);
   uint8_t* buf = (uint8_t*)malloc(maxSize);
-  if (!buf) return false;
+  const size_t FB_BYTES = (size_t)lcd.width() * lcd.height() * 2;
+  uint8_t* b0 = (uint8_t*)heap_caps_malloc(FB_BYTES, MALLOC_CAP_SPIRAM);
+  uint8_t* b1 = (uint8_t*)heap_caps_malloc(FB_BYTES, MALLOC_CAP_SPIRAM);
+  if (!buf || !b0 || !b1) {
+    free(buf);
+    if (b0) heap_caps_free(b0);
+    if (b1) heap_caps_free(b1);
+    return false;
+  }
+  memset(b0, 0, FB_BYTES);
+  memset(b1, 0, FB_BYTES);
+  rawW = lcd.width();
   const uint32_t frameMs = 1000 / hdr[1];
-  lcd.fillScreen(TFT_BLACK);
   lcd.setBrightness(app::cfg.bright);
+  uint8_t* mainFb = lgfx_rgb_scanout_fb();
+  lgfx_rgb_flip_scanout_direct(b0);  // black, takes effect at the next vsync
+  delay(30);
   uint32_t t0 = millis();
   bool skipped = false;
+  uint8_t* back = b1;
   for (uint32_t i = 0; i < hdr[0] && !skipped; i++) {
     if (f.read(buf, sizes[i]) != sizes[i]) break;
-    drawJpeg(buf, sizes[i]);
+    // no per-frame clear: frames share one centered window and the margins stay black
+    if (jpeg.openRAM(buf, sizes[i], jpegDrawRaw)) {
+      rawFb = back;
+      rawX0 = (lcd.width() - jpeg.getWidth()) / 2;
+      rawY0 = (lcd.height() - jpeg.getHeight()) / 2;
+      jpeg.setPixelType(RGB565_BIG_ENDIAN);
+      jpeg.decode(0, 0, 0);
+      jpeg.close();
+      lgfx_rgb_flip_scanout_direct(back);  // frame is already in scanout order
+      back = back == b0 ? b1 : b0;
+    }
     int32_t wait = (int32_t)(t0 + (i + 1) * frameMs - millis());
     if (wait > 0) delay(wait);
     if (i > 10 && touched()) skipped = true;
   }
+  lgfx_rgb_flip_scanout(mainFb);
+  delay(30);
   free(buf);
+  heap_caps_free(b0);
+  heap_caps_free(b1);
   f.close();
+  lcd.fillScreen(TFT_BLACK);
   fade(app::cfg.bright, 0, 250);
   return true;
 }
@@ -233,7 +298,8 @@ void splash() {
   uint8_t* buf = (uint8_t*)malloc(n);
   if (buf && f.read(buf, n) == n) {
     lcd.fillScreen(TFT_BLACK);
-    drawJpeg(buf, n);
+    drawJpeg(buf, n, JPEG_SCALE_HALF);
+    lgfx_rgb_present();  // with double buffering nothing shows until presented
     fade(0, app::cfg.bright, 300);
     for (int i = 0; i < 20 && !touched(); i++) delay(100);
     fade(app::cfg.bright, 0, 250);
@@ -258,6 +324,10 @@ void loadSettings() {
   c.placeName = prefs.getString("placeN", "");
   c.lat = prefs.getFloat("lat", 0);
   c.lon = prefs.getFloat("lon", 0);
+  c.place2 = prefs.getString("place2", "");
+  c.placeName2 = prefs.getString("placeN2", "");
+  c.lat2 = prefs.getFloat("lat2", 0);
+  c.lon2 = prefs.getFloat("lon2", 0);
   c.duo = prefs.getBool("duo", false);
   c.name2 = prefs.getString("name1", "");
   c.goalMi2 = prefs.getFloat("goal1", 0);
@@ -266,6 +336,7 @@ void loadSettings() {
   c.nightClock = prefs.getBool("nightclk", true);
   c.ledFx = prefs.getUChar("ledfx", ledfx::MIX);
   c.ledCount = prefs.getUChar("ledn", 10);
+  c.buzzFx = prefs.getBool("buzzfx", false);
   ui::setTheme(c.theme);
 }
 
@@ -478,21 +549,37 @@ void factoryReset() {
 
 // Photo behind the miles: /photo.jpg (800x480, sized by the phone page) decoded once into PSRAM.
 uint16_t* photo = nullptr;
+int phXOff = 0, phYOff = 0;  // centering for scaled-down photos
 int photoDraw(JPEGDRAW* p) {
-  for (int y = 0; y < p->iHeight && p->y + y < 480; y++)
-    for (int x = 0; x < p->iWidth && p->x + x < 800; x++) photo[(p->y + y) * 800 + p->x + x] = p->pPixels[y * p->iWidth + x];
+  for (int y = 0; y < p->iHeight && p->y + phYOff + y < 480; y++)
+    for (int x = 0; x < p->iWidth && p->x + phXOff + x < 800; x++)
+      photo[(p->y + phYOff + y) * 800 + p->x + phXOff + x] = p->pPixels[y * p->iWidth + x];
   return 1;
 }
+
+void decodePhotoJpeg() {
+  if (!photo) photo = (uint16_t*)ps_malloc(800 * 480 * 2);
+  memset(photo, 0, 800 * 480 * 2);
+  int w = jpeg.getWidth(), h = jpeg.getHeight();
+  int scale = 0;
+  while (scale < 3 && ((w >> scale) > 800 || (h >> scale) > 480)) scale++;
+  phXOff = (800 - (w >> scale)) / 2;
+  phYOff = (480 - (h >> scale)) / 2;
+  jpeg.setPixelType(RGB565_LITTLE_ENDIAN);
+  jpeg.decode(0, 0, scale == 1 ? JPEG_SCALE_HALF : scale == 2 ? JPEG_SCALE_QUARTER : scale == 3 ? JPEG_SCALE_EIGHTH : 0);
+  jpeg.close();
+}
+
 void loadPhoto() {
   ui::setBackdrop(nullptr);
   File f = LittleFS.open("/photo.jpg", "r");
   if (!f) return;
   const size_t n = f.size();
   uint8_t* buf = (uint8_t*)ps_malloc(n);
-  if (!photo) photo = (uint16_t*)ps_malloc(800 * 480 * 2);
   bool ok = buf && photo && f.read(buf, n) == n && jpeg.openRAM(buf, n, photoDraw);
   if (ok) {
     memset(photo, 0, 800 * 480 * 2);
+    phXOff = phYOff = 0;
     jpeg.setPixelType(RGB565_LITTLE_ENDIAN);
     ok = jpeg.decode(0, 0, 0);
     jpeg.close();
@@ -501,6 +588,61 @@ void loadPhoto() {
   if (ok) ui::setBackdrop(photo);
   free(buf);
   f.close();
+}
+
+// Photo slideshow from the microSD card: JPEGs in /photos cycle behind the
+// miles. SD is SPI on GPIO4/5/6 with its CS hardwired (always selected), so
+// GPIO8 is passed to the library as a dummy CS pin. Requires the DIP switches
+// in TF-Card position (S1=1, S0=1) — that disconnects the UART1-OUT port, so
+// the LED strip and the slideshow can't run at the same time.
+std::vector<String> sdPhotos;
+int sdIdx = -1;
+uint32_t slideAt = 0;
+const uint32_t SLIDE_MS = 5 * 60 * 1000;
+
+void* jfOpen(const char* fn, int32_t* size) {
+  File* f = new File(SD.open(fn, "r"));
+  if (!f || !*f) { delete f; return nullptr; }
+  *size = f->size();
+  return f;
+}
+void jfClose(void* h) { File* f = (File*)h; f->close(); delete f; }
+int32_t jfRead(JPEGFILE* p, uint8_t* buf, int32_t len) { return ((File*)p->fHandle)->read(buf, len); }
+int32_t jfSeek(JPEGFILE* p, int32_t pos) { ((File*)p->fHandle)->seek(pos); return pos; }
+
+void sdScan() {
+  SPI.begin(5, 4, 6, -1);  // SCK, MISO, MOSI
+  if (!SD.begin(8, SPI, 4000000)) {  // dummy CS on GPIO8 (card CS is tied)
+    Serial.println("sd: no card or wrong DIP position");
+    return;
+  }
+  File dir = SD.open("/photos");
+  const bool inPhotos = (bool)dir;
+  if (!dir) dir = SD.open("/");
+  while (File e = dir.openNextFile()) {
+    if (!e.isDirectory()) {
+      String n = e.name();
+      String low = n;
+      low.toLowerCase();
+      if (low.endsWith(".jpg") || low.endsWith(".jpeg")) {
+        if (n[0] != '/') n = String(inPhotos ? "/photos/" : "/") + n;
+        sdPhotos.push_back(n);
+      }
+    }
+    e.close();
+  }
+  dir.close();
+  Serial.printf("sd: %d photos\n", (int)sdPhotos.size());
+}
+
+bool sdSlideNext() {
+  if (sdPhotos.empty()) return false;
+  sdIdx = (sdIdx + 1) % sdPhotos.size();
+  bool ok = jpeg.open(sdPhotos[sdIdx].c_str(), jfOpen, jfClose, jfRead, jfSeek, photoDraw);
+  if (ok) decodePhotoJpeg();
+  Serial.printf("slide %s %s\n", sdPhotos[sdIdx].c_str(), ok ? "ok" : "failed");
+  if (ok) ui::setBackdrop(photo);
+  return ok;
 }
 
 void onNetUp() {
@@ -538,6 +680,7 @@ void confetti() {
   if (want) ui::confettiStep(lcd, millis());
   else ui::confettiClear(lcd);
   lcd.endWrite();
+  lgfx_rgb_present();  // overlay edits land in the back buffer; show them
   on = want;
 }
 
@@ -573,6 +716,7 @@ void drawLoading() {
   loadingShown = true;
 }
 
+
 void maybeSync(int i) {
   Runner& R = run[i];
   if (!R.linked || R.needRelink || !netUp || !timeValid()) return;
@@ -599,7 +743,7 @@ void maybeSync(int i) {
   src::use(i);
 
   const bool reread = R.reloadAll;  // also redo last year, which is otherwise read only once
-  if ((t.year == 0 || reread) && shown != Screen::Settings && shown != Screen::Scan && shown != Screen::Entry) drawLoading();
+  if (t.year == 0 || reread) drawLoading();  // always show progress; a frozen settings page reads as a crash
   R.reloadAll = false;
   src::Result r = src::OK;
   syncing = true;
@@ -623,6 +767,11 @@ void maybeSync(int i) {
     R.needRelink = true;
   } else {
     R.backoffUntil = now + (r == src::RATE ? 60UL : 5UL) * 60 * 1000;
+  }
+  if (settingsOpen) {  // say what happened, otherwise a transient failure looks like the tap did nothing
+    if (r == src::OK) snprintf(setStatusBuf, sizeof setStatusBuf, "Miles up to date.");
+    else snprintf(setStatusBuf, sizeof setStatusBuf, "Sync failed (%s) - tap UPDATE MILES to retry.",
+                  r == src::AUTH ? "relink watch" : r == src::RATE ? "rate limited" : r == src::NET ? "network" : "config");
   }
   dirty = true;
 }
@@ -694,7 +843,7 @@ void openEntry(int id, const char* cur) {
   entryField = id;
   entryBuf = cur;
   ui::okLabel("SAVE");
-  ui::fieldHint(id == S_PLACE ? "ZIP code or town" : "Name for the screen");
+  ui::fieldHint(id == S_PLACE || id == S_PLACE2 ? "ZIP code or town" : "Name for the screen");
   kbLayer = id == S_NAME ? 0 : 2;
   entryOpen = true;
 }
@@ -736,7 +885,9 @@ void setApply(int id, int dir) {  // dir: -1 left/minus, +1 right/plus, 0 the ro
     case S_LEDON: c.led = c.led == 2 ? 1 : 2; break;
     case S_LEDFX: c.ledFx = (c.ledFx + dir + ledfx::EFFECT_N) % ledfx::EFFECT_N; break;
     case S_LEDN: c.ledCount = constrain((int)c.ledCount + dir, 1, ledfx::MAX_LEDS); break;
+    case S_BUZZ: c.buzzFx = !c.buzzFx; break;
     case S_PLACE: openEntry(id, c.place.c_str()); break;
+    case S_PLACE2: openEntry(id, c.place2.c_str()); break;
     case S_TZ: tzStep(dir); break;
     case S_WIFI:
       settingsOpen = false;
@@ -808,9 +959,11 @@ void buildRows() {
       sRow(S_LEDON, ui::ROW_TOGGLE, "Lights always on", "", c.led == 2, "Off: glow 6 h on new miles");
       sRow(S_LEDFX, ui::ROW_CHOICE, "New-miles effect", ledfx::name(c.ledFx));
       { char v[12]; snprintf(v, sizeof v, "%d", c.ledCount); sRow(S_LEDN, ui::ROW_STEP, "Lights on the strip", v); }
+      sRow(S_BUZZ, ui::ROW_TOGGLE, "Buzzer fanfare", "", c.buzzFx, "Beeps on goals & milestones");
       break;
     case T_WX:
-      sRow(S_PLACE, ui::ROW_TEXT, "ZIP or town", c.place.length() ? c.place.c_str() : "");
+      sRow(S_PLACE, ui::ROW_TEXT, c.duo ? "Runner 1 ZIP or town" : "ZIP or town", c.place.length() ? c.place.c_str() : "");
+      if (c.duo) sRow(S_PLACE2, ui::ROW_TEXT, "Runner 2 ZIP or town", c.place2.length() ? c.place2.c_str() : "", false, "Blank: same as runner 1");
       sRow(S_TZ, ui::ROW_CHOICE, "Time zone", tzLabel(), false, "For the new-year reset");
       break;
     default:
@@ -901,7 +1054,12 @@ void entryTap() {
     else if (entryField == S_PLACE) {
       if (entryBuf != app::cfg.place) {
         app::cfg.place = entryBuf;
-        extras::locationChanged();
+        extras::locationChanged(0);
+      }
+    } else if (entryField == S_PLACE2) {
+      if (entryBuf != app::cfg.place2) {
+        app::cfg.place2 = entryBuf;
+        extras::locationChanged(1);
       }
     }
     app::saveSettings();
@@ -950,10 +1108,11 @@ Screen baseScreen() {
   if (portalActive)
     return setupView == SetupView::Pass ? Screen::WifiPass : setupView == SetupView::Phone ? Screen::WifiPhone : Screen::WifiList;
   bool showData = anyData();
+  if (showData && wxOpen) return Screen::Weather;
   if (showData && settingsOpen)
     return entryOpen ? Screen::Entry : scanOpen ? Screen::Scan : Screen::Settings;
   if (showData && extras::night() && timeValid()) return Screen::Night;
-  if (showData) return together && duoShown() ? Screen::Together : Screen::Main;
+  if (showData) return Screen::Main;
   if (!netUp) return (everConnected || millis() - bootMs > 30000) ? Screen::WifiRetry : Screen::Connecting;
   if (!timeValid()) return Screen::Clock;
   return Screen::Link;
@@ -964,9 +1123,40 @@ void draw(Screen s) {
   lcd.startWrite();
   ui::confettiReset();
   switch (s) {
+    case Screen::Weather: {
+      const int wr = wxRunner;
+      const extras::Weather& w = extras::weather(wr);
+      ui::WxDetail wd;
+      wd.valid = w.valid;
+      wd.temp = w.temp;
+      wd.wind = w.wind;
+      wd.desc = extras::describe(w.code);
+      snprintf(wd.place, sizeof wd.place, "%s", wr == 1 && app::cfg.placeName2.length() ? app::cfg.placeName2.c_str() : app::cfg.placeName.c_str());
+      wd.alert = w.alert;
+      snprintf(wd.alertText, sizeof wd.alertText, "%s", w.alertText);
+      wd.ndays = w.ndays;
+      for (int k = 0; k < w.ndays && k < 10; k++) {
+        wd.days[k].valid = true;
+        wd.days[k].hi = w.days[k].hi;
+        wd.days[k].lo = w.days[k].lo;
+        wd.days[k].rain = w.days[k].rain;
+        wd.days[k].desc = extras::describe(w.days[k].code);
+        snprintf(wd.days[k].name, sizeof wd.days[k].name, "%s", w.days[k].name);
+      }
+      wd.nhours = w.nhours;
+      for (int k = 0; k < w.nhours && k < 24; k++) {
+        wd.hours[k].temp = w.hours[k].temp;
+        wd.hours[k].rain = w.hours[k].rain;
+        snprintf(wd.hours[k].lbl, sizeof wd.hours[k].lbl, "%s", w.hours[k].lbl);
+      }
+      ui::weather(lcd, wd, wxTabHourly);
+      break;
+    }
     case Screen::Main:
-      if (duoShown()) ui::duo(lcd, app::uiData(0), app::uiData(1));
-      else ui::main(lcd, app::uiData(0));
+      if (duoShown()) {
+        if (soloRunner >= 0) ui::main(lcd, app::uiData(soloRunner));
+        else ui::duo(lcd, app::uiData(0), app::uiData(1));
+      } else ui::main(lcd, app::uiData(0));
       break;
     case Screen::Together: ui::together(lcd, app::uiData(0), app::uiData(1), app::cfg.sharedGoal); break;
     case Screen::Night: {
@@ -983,7 +1173,7 @@ void draw(Screen s) {
     }
     case Screen::Settings: drawSettings(); break;
     case Screen::Scan: drawScan(); break;
-    case Screen::Entry: ui::textEntry(lcd, entryField == S_PLACE ? "Your ZIP or town" : "Name on the screen", entryBuf.c_str(), kbLayer); break;
+    case Screen::Entry: ui::textEntry(lcd, entryField == S_PLACE ? "Your ZIP or town" : entryField == S_PLACE2 ? "Runner 2 ZIP or town" : "Name on the screen", entryBuf.c_str(), kbLayer); break;
     case Screen::Link: ui::linkStrava(lcd, ("http://" + ip + "/link").c_str(), ip.c_str(), run[0].needRelink); break;
     case Screen::WifiRetry: ui::wifiRetry(lcd, WiFi.SSID().c_str()); break;
     case Screen::Connecting: ui::message(lcd, "Connecting...", "Joining your WiFi.", nullptr); break;
@@ -998,6 +1188,7 @@ void draw(Screen s) {
     case Screen::None: break;
   }
   lcd.endWrite();
+  lgfx_rgb_present();  // swap scanout to the just-rendered buffer at the next vsync: no flash, no tearing
   shown = s;
   dirty = false;
 }
@@ -1007,8 +1198,26 @@ void onTap() {
     case Screen::Main:
       if (!netUp && millis() - bootMs > 60000) {
         wantPortal = true;  // no WiFi for a while: let them pick a new network
-      } else if (duoShown()) {  // two runners: tap to the combined miles, then to settings
-        together = true;
+      } else if (duoShown()) {  // two runners: taps cycle runner 1 -> runner 2 -> settings -> both
+        if (soloRunner >= 0 && touchY >= 384 && touchY <= 472 && touchX >= 470 && touchX <= 770) {  // forecast card in the fullscreen view
+          wxOpen = true;
+          wxRunner = soloRunner >= 0 ? soloRunner : 0;
+          wxTabHourly = false;
+          infoSince = millis();
+          break;
+        }
+        if (++soloRunner > 1) {
+          soloRunner = -1;
+          settingsOpen = true;
+          setTab = T_GOAL;
+          setEraseArm = false;
+          setStatusBuf[0] = 0;
+        }
+        infoSince = millis();
+      } else if (touchY >= 384 && touchY <= 472 && touchX >= 470 && touchX <= 770) {  // forecast card: full weather
+        wxOpen = true;
+        wxRunner = 0;
+        wxTabHourly = false;
         infoSince = millis();
       } else {
         settingsOpen = true;
@@ -1018,8 +1227,11 @@ void onTap() {
         infoSince = millis();
       }
       break;
+    case Screen::Weather:
+      if (ui::weatherTabHit(touchX, touchY, wxTabHourly)) infoSince = millis();
+      else wxOpen = false;
+      break;
     case Screen::Together:
-      together = false;
       settingsOpen = true;
       infoSince = millis();
       break;
@@ -1042,6 +1254,8 @@ void handleTouch() {
     if (!pressed) {
       pressed = true;
       pressStart = now;
+      pressX = touchX;
+      pressY = touchY;
       lgfx::touch_point_t raw;
       lcd.getTouchRaw(&raw, 1);
       Serial.printf("touch down x=%d y=%d raw=%d,%d\n", (int)touchX, (int)touchY, raw.x, raw.y);
@@ -1069,6 +1283,20 @@ void handleTouch() {
     if (holdShown >= 0) {
       holdShown = -1;
       shown = Screen::None;  // force a redraw, even of the WiFi setup screen
+      dirty = true;
+    } else if (!swallowTap && shown == Screen::Main && duoShown() && abs(touchX - pressX) >= 100 && abs(touchX - pressX) > 2 * abs(touchY - pressY)) {
+      // horizontal swipe: flip which runner is fullscreen; never opens settings
+      soloRunner = touchX < pressX ? 1 : 0;
+      settingsOpen = false;
+      infoSince = millis();
+      dirty = true;
+    } else if (!swallowTap && shown == Screen::Main && pressY - touchY >= 100 && pressY - touchY > 2 * abs(touchX - pressX)) {
+      // vertical swipe up: open the full weather page for the runner on the side where the swipe started
+      wxOpen = true;
+      wxRunner = duoShown() ? (pressX >= 400 ? 1 : 0) : 0;
+      wxTabHourly = false;
+      settingsOpen = false;
+      infoSince = millis();
       dirty = true;
     } else if (held < TAP_MAX_MS && !swallowTap) {
       onTap();
@@ -1101,6 +1329,15 @@ void syncPump() {
 
 }  // namespace
 
+void src::reportProgress(int year, int month) {  // called mid-sync; repaint the loading screen with the month being read
+  if (!loadingShown) return;
+  static const char* names[] = {"", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+  char line[48];
+  snprintf(line, sizeof line, "Reading %s %d...", month >= 1 && month <= 12 ? names[month] : "", year);
+  ui::message(lcd, "Loading your miles...", line, "This can take a minute.");
+  lgfx_rgb_present();
+}
+
 namespace app {
 
 Settings cfg;
@@ -1120,6 +1357,10 @@ void saveSettings() {
   prefs.putString("placeN", cfg.placeName);
   prefs.putFloat("lat", cfg.lat);
   prefs.putFloat("lon", cfg.lon);
+  prefs.putString("place2", cfg.place2);
+  prefs.putString("placeN2", cfg.placeName2);
+  prefs.putFloat("lat2", cfg.lat2);
+  prefs.putFloat("lon2", cfg.lon2);
   prefs.putBool("duo", cfg.duo);
   prefs.putString("name1", cfg.name2);
   prefs.putFloat("goal1", cfg.goalMi2);
@@ -1128,6 +1369,7 @@ void saveSettings() {
   prefs.putBool("nightclk", cfg.nightClock);
   prefs.putUChar("ledfx", cfg.ledFx);
   prefs.putUChar("ledn", cfg.ledCount);
+  prefs.putBool("buzzfx", cfg.buzzFx);
   applyBacklight();
   dirty = true;
 }
@@ -1223,11 +1465,13 @@ UiData uiData(int i) {
     d.goal_mi = d.last_year_mi;
     d.goal_auto = true;
   }
-  const extras::Weather& w = extras::weather();
+  const extras::Weather& w = extras::weather(i);
   d.wx_valid = w.valid;
   d.wx_temp = w.temp;
   d.wx_rain = w.rain;
   d.wx_desc = extras::describe(w.code);
+  d.wx_alert = w.alert;
+  snprintf(d.wx_alertText, sizeof d.wx_alertText, "%s", w.alertText);
   const int32_t day = timeValid() ? localNow() / 86400 : R.statDay;
   if (day == R.statDay) {
     d.today_m = R.todayM, d.week_m = R.weekM, d.month_m = R.monthM;
@@ -1270,11 +1514,33 @@ void setup() {
   board::detect();
   Serial.printf("CrowPanel %s\n", board::versionName());
   lcd.init();
+  {
+    uint8_t r[7] = {0};
+    bool ok = board::i2cRead(0x51, 0x02, r, 7);
+    Serial.printf("rtc lgfx read ok=%d: %02x %02x %02x %02x %02x %02x %02x\n", ok, r[0], r[1], r[2], r[3], r[4], r[5], r[6]);
+    uint8_t v = 100;
+    Serial.printf("stc8 lgfx write ok=%d\n", board::i2cWrite(0x30, &v, 1));
+  }
+
   lcd.setRotation(0);
   lcd.setBrightness(0);
+#ifdef CP7_FREEZE_TEST
+  {
+    lcd.setBrightness(120);
+    const uint16_t cols[8] = {TFT_RED, TFT_GREEN, TFT_BLUE, TFT_WHITE, TFT_YELLOW, TFT_MAGENTA, TFT_CYAN, TFT_BLACK};
+    lcd.startWrite();
+    for (int b = 0; b < 8; b++) lcd.fillRect(b * 100, 0, 100, 480, cols[b]);
+    for (int y = 40; y < 480; y += 80) lcd.fillRect(0, y, 800, 4, TFT_WHITE);
+    lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+    lcd.setTextSize(2);
+    lcd.drawString("STATIC TEST PATTERN 0123456789", 40, 120);
+    lcd.endWrite();
+    Serial.println("FREEZE TEST: pattern drawn, halting");
+    while (1) delay(1000);
+  }
+#endif
   lcd.fillScreen(TFT_BLACK);
   lcd.fillRect(0, 0, 2, 1, TFT_RED);  // confetti needs to read the screen back
-  Serial.printf("readback %04x (want f800)\n", (unsigned)lcd.readPixel(1, 0));
   lcd.fillRect(0, 0, 2, 1, TFT_BLACK);
   ui::init();
 
@@ -1287,7 +1553,10 @@ void setup() {
   setenv("TZ", app::cfg.tz.c_str(), 1);
   tzset();
   if (!LittleFS.begin(false)) Serial.println("LittleFS mount failed; skipping intro");
-  loadPhoto();
+  sdScan();
+  if (!sdPhotos.empty() && sdSlideNext()) {
+    // slideshow replaces the uploaded photo
+  } else loadPhoto();
   src::begin();
   snap();
   src::use(1);
@@ -1313,6 +1582,11 @@ void setup() {
 void loop() {
   if (wantReset) factoryReset();
   if (wantPortal) startPortal();
+
+  if (!sdPhotos.empty() && millis() - slideAt > SLIDE_MS && shown == Screen::Main) {
+    slideAt = millis();
+    if (sdSlideNext()) dirty = true;
+  }
 
   pollScan();
   if (joining) checkJoin();
@@ -1341,6 +1615,9 @@ void loop() {
       WiFi.begin();
       wifiTryAt = millis();
     }
+    // Saved network unreachable since boot: after 45 s open setup on its own
+    // instead of sitting on the retry screen until someone taps it.
+    if (st != WL_CONNECTED && !everConnected && millis() - bootMs > 45000) wantPortal = true;
   }
 
   const bool up = WiFi.status() == WL_CONNECTED;
@@ -1369,18 +1646,15 @@ void loop() {
   static int shownMin = -1;  // night clock: redraw when the minute changes
   if (shown == Screen::Night && time(nullptr) / 60 != shownMin) shownMin = time(nullptr) / 60, dirty = true;
 
-  if ((settingsOpen || together) && millis() - infoSince > INFO_TIMEOUT_MS) {
-    settingsOpen = together = false;
+  if ((settingsOpen || soloRunner >= 0 || wxOpen) && millis() - infoSince > INFO_TIMEOUT_MS) {
+    settingsOpen = false;
+    wxOpen = false;
+    soloRunner = -1;
     scanOpen = entryOpen = false;
     dirty = true;
   }
 
   if (Serial.available() && Serial.read() == 'C') extras::newRun();  // over USB: try out the new-miles celebration
-  static uint32_t dbgAt = 0;
-  if (millis() - dbgAt > 2000) {
-    dbgAt = millis();
-    Serial.printf("ldr=%d bl=%d pressed=%d screen=%d wifi=%d\n", extras::lightRaw(), blNow, pressed, (int)shown, (int)WiFi.status());
-  }
   handleTouch();
   if (holdShown < 0) {
     Screen want = baseScreen();

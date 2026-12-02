@@ -43,14 +43,15 @@ class LGFX_V1 : public lgfx::LGFX_Device {
     c.pin_vsync = 41;
     c.pin_hsync = 40;
     c.pin_pclk = 39;
-    c.freq_write = 21000000;
+    c.freq_write = 15000000;  // >16MHz starves the LCD FIFO on octal PSRAM (shared MEM_SPI bus); 12MHz below panel minimum
     rgbBus(c);
-    c.hsync_front_porch = 8;
+    // enlarged blanking = DMA slack: tiny porches starve the LCD FIFO on octal PSRAM
+    c.hsync_front_porch = 48;
     c.hsync_pulse_width = 4;
-    c.hsync_back_porch = 8;
-    c.vsync_front_porch = 8;
+    c.hsync_back_porch = 48;
+    c.vsync_front_porch = 12;
     c.vsync_pulse_width = 4;
-    c.vsync_back_porch = 8;
+    c.vsync_back_porch = 12;
     c.pclk_idle_high = 1;
     _bus.config(c);
     _panel.setBus(&_bus);
@@ -92,7 +93,7 @@ class LGFX_V3 : public lgfx::LGFX_Device {
     c.pin_vsync = 40;
     c.pin_hsync = 39;
     c.pin_pclk = 0;
-    c.freq_write = 12000000;  // V3.0 runs the panel at 12 MHz
+    c.freq_write = 15000000;  // V3.0 runs the panel at 12 MHz
     rgbBus(c);
     c.hsync_front_porch = 40;
     c.hsync_pulse_width = 48;

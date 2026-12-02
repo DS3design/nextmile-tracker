@@ -92,7 +92,7 @@ void drawIcon(lgfx::LovyanGFX& g, int x0, int y0, uint32_t bg) {
       uint8_t a = icon_mtn_a8[y * ICON_W + x];
       if (a < 8) continue;
       int r = br + (fr - br) * a / 255, gg = bgc + (fg - bgc) * a / 255, b = bb + (fb - bb) * a / 255;
-      g.fillRect(x0 + x * 2, y0 + y * 2, 2, 2, g.color888(r, gg, b));  // drawn at 2x
+      g.fillRect(x0 + x, y0 + y, 1, 1, g.color888(r, gg, b));
     }
   }
 }
@@ -101,14 +101,14 @@ constexpr int W = 800, H = 480, M = 30;  // screen and side margin
 
 const char* okTxt = "CONNECT";
 const char* hintTxt = "Type your WiFi password";
-constexpr int IW = ICON_W * 2, IH = ICON_H * 2;
+constexpr int IW = ICON_W, IH = ICON_H;  // native-resolution alpha mask
 
 // Title across the top of the area x0..x0+w, with the Next Mile icon and an accent line under it.
 void header(lgfx::LovyanGFX& g, const char* title, bool wifiOk, const char* right = nullptr, int x0 = 0, int w = W,
             bool icon = true) {
   char t[48];
   upper(t, sizeof t, title);
-  const int iw = icon ? IW + 20 : 0;
+  const int iw = icon ? IW + 34 : 0;
   int room = w - 2 * M - iw;
   int rx = x0 + w - M - iw;
   g.setFont(&f_label);
@@ -289,11 +289,11 @@ void lastPanel(lgfx::LovyanGFX& g, const UiData& d, int px, int py, int pw, int 
     g.setFont(&f_label);
     const int dw = g.textWidth(dateU);
     fit(g, &f_label, nameU, pw - 40 - dw - 30);
-    text(g, &f_label, GREY, PANEL, top_left, nameU, px + 20, py + 10);
-    text(g, &f_label, GREY, PANEL, top_right, dateU, px + pw - 20, py + 10);
-    text(g, &f_mid, WHITE, PANEL, top_left, dist, px + 20, py + 44);
-    text(g, &f_mid, WHITE, PANEL, top_center, pace, px + pw / 2, py + 44);
-    text(g, &f_mid, WHITE, PANEL, top_right, dur, px + pw - 20, py + 44);
+    text(g, &f_label, GREY, PANEL, top_left, nameU, px + 20, py + 8);
+    text(g, &f_label, GREY, PANEL, top_right, dateU, px + pw - 20, py + 8);
+    text(g, &f_mid, WHITE, PANEL, top_left, dist, px + 20, py + 40);
+    text(g, &f_mid, WHITE, PANEL, top_center, pace, px + pw / 2, py + 40);
+    text(g, &f_mid, WHITE, PANEL, top_right, dur, px + pw - 20, py + 40);
   }
   g.clearClipRect();
 }
@@ -351,12 +351,16 @@ void forecast(lgfx::LovyanGFX& g, const UiData& d, int px, int py, int pw, int p
       text(g, &f_label, rc, PANEL, middle_left, r, x + lw + 34, y);
       continue;
     }
-    text(g, &f_label, GREY, PANEL, top_center, f.name, cx, py + 6);
-    text(g, &f_label, WHITE, PANEL, top_center, t, cx, py + 32);
+    // f_label lines are 40px tall and too wide for a third of the panel; scale to 62%.
+    g.setTextSize(0.62f, 0.62f);
+    text(g, &f_label, GREY, PANEL, top_center, f.name, cx, py + 0);
+    text(g, &f_label, WHITE, PANEL, top_center, t, cx, py + 26);
     g.setFont(&f_label);
     const int rw = g.textWidth(r);
-    drop(g, cx - rw / 2 - 6, py + 72, rc);
-    text(g, &f_label, rc, PANEL, middle_left, r, cx - rw / 2 + 6, py + 72);
+    const int rx = cx - rw / 2 - 5, ry = py + 61;
+    drop(g, rx, ry, rc);
+    text(g, &f_label, rc, PANEL, middle_left, r, rx + 9, ry);
+    g.setTextSize(1.0f, 1.0f);
   }
 }
 
@@ -386,13 +390,92 @@ void runner(lgfx::LovyanGFX& g, const UiData& d, int x0, int w, const char* fall
 
 }  // namespace
 
+// Full-screen weather: tabs across the top, then a 5x2 grid of days or a 24-hour strip.
+constexpr int WX_TABY = 16, WX_TABH = 56, WX_TABW = 200;  // tabs: 10-DAY at x=200, HOURLY at x=400
+void weather(lgfx::LovyanGFX& g, const WxDetail& w, bool hourlyTab) {
+  g.fillScreen(c(g, BLACK));
+  text(g, &f_title, WHITE, BLACK, middle_center, "WEATHER", W / 2, WX_TABY + WX_TABH / 2);
+  g.fillRoundRect(W / 2 - WX_TABW - 12, WX_TABY + 72, WX_TABW, WX_TABH, 12, c(g, hourlyTab ? TRACK : RED));
+  text(g, &f_label, WHITE, hourlyTab ? TRACK : RED, middle_center, "10-DAY", W / 2 - WX_TABW / 2 - 12, WX_TABY + 72 + WX_TABH / 2);
+  g.fillRoundRect(W / 2 + 12, WX_TABY + 72, WX_TABW, WX_TABH, 12, c(g, hourlyTab ? RED : TRACK));
+  text(g, &f_label, WHITE, hourlyTab ? RED : TRACK, middle_center, "HOURLY", W / 2 + WX_TABW / 2 + 12, WX_TABY + 72 + WX_TABH / 2);
+  if (!w.valid) {
+    text(g, &f_mid, GREY, BLACK, middle_center, "WEATHER UNAVAILABLE", W / 2, H / 2);
+    text(g, &f_label, DIM, BLACK, top_center, "TAP ANYWHERE ELSE TO GO BACK", W / 2, H - 48);
+    return;
+  }
+  char curline[48];
+  snprintf(curline, sizeof curline, "%d\xb0  %s  WIND %d MPH", w.temp, w.desc, w.wind);
+  upper(curline, sizeof curline, curline);
+  text(g, &f_label, GREY, BLACK, middle_center, curline, W / 2, WX_TABY + 72 + WX_TABH + 28);
+  int top = WX_TABY + 72 + WX_TABH + 56;
+  if (w.alert) {
+    g.fillRoundRect(M, top, W - 2 * M, 44, 12, c(g, RED));
+    char at[112];
+    snprintf(at, sizeof at, "%s", w.alertText);
+    fit(g, &f_label, at, W - 2 * M - 32);
+    text(g, &f_label, 0xFFFFFF, RED, middle_center, at, W / 2, top + 22);
+    top += 56;
+  }
+  if (!hourlyTab) {
+    const int cols = 5, rows = 2;
+    const int cw = (W - 2 * M) / cols, rh = (H - 24 - top) / rows;
+    for (int i = 0; i < w.ndays && i < 10; i++) {
+      const int cx = M + cw * (i % cols) + cw / 2, cy = top + rh * (i / cols);
+      const DayFc& f = w.days[i];
+      if (!f.valid) continue;
+      char t[16], r[8];
+      snprintf(t, sizeof t, "%d/%d\xb0", f.hi, f.lo);
+      snprintf(r, sizeof r, "%d%%", f.rain);
+      const uint32_t rc = f.rain >= 30 ? RED : GREY;
+      g.setTextSize(0.9f, 0.9f);
+      text(g, &f_label, GREY, BLACK, top_center, f.name, cx, cy + 8);
+      text(g, &f_label, WHITE, BLACK, top_center, t, cx, cy + 48);
+      text(g, &f_label, rc, BLACK, top_center, r, cx, cy + 88);
+      g.setTextSize(1.0f, 1.0f);
+    }
+  } else {
+    const int cols = 12;
+    const int cw = (W - 2 * M) / cols;
+    const int rh = (H - 24 - top) / 2;
+    for (int i = 0; i < w.nhours && i < 24; i++) {
+      const int cx = M + cw * (i % cols) + cw / 2, cy = top + rh * (i / cols);
+      const WxHour& h = w.hours[i];
+      char t[8], r[8];
+      snprintf(t, sizeof t, "%d\xb0", h.temp);
+      snprintf(r, sizeof r, "%d%%", h.rain);
+      const uint32_t rc = h.rain >= 30 ? RED : GREY;
+      g.setTextSize(0.62f, 0.62f);
+      text(g, &f_label, GREY, BLACK, top_center, h.lbl, cx, cy + 6);
+      text(g, &f_label, WHITE, BLACK, top_center, t, cx, cy + 40);
+      text(g, &f_label, rc, BLACK, top_center, r, cx, cy + 74);
+      g.setTextSize(1.0f, 1.0f);
+    }
+  }
+  text(g, &f_label, DIM, BLACK, top_center, "TAP ANYWHERE ELSE TO GO BACK", W / 2, H - 44);
+}
+
+int weatherTabHit(int x, int y, bool& hourlyTab) {
+  if (y < WX_TABY + 72 || y > WX_TABY + 72 + WX_TABH) return 0;
+  if (x >= W / 2 - WX_TABW - 12 && x < W / 2 - 12) { hourlyTab = false; return 1; }
+  if (x >= W / 2 + 12 && x < W / 2 + WX_TABW + 12) { hourlyTab = true; return 1; }
+  return 0;
+}
+
 void setBackdrop(const uint16_t* px) { backdrop = px; }
 
 void main(lgfx::LovyanGFX& g, const UiData& d) {
   bg(g);
   char wx[40];
   weatherText(wx, sizeof wx, d);
-  runner(g, d, 0, W, "Next Mile Tracker", true, wx);
+  runner(g, d, 0, W, "Next Mile Tracker 2.0", true, wx);
+  if (d.wx_alert) {  // NWS alert banner over the top of the screen
+    g.fillRoundRect(M, 58, W - 2 * M, 40, 12, c(g, RED));
+    char at[112];
+    snprintf(at, sizeof at, "%s", d.wx_alertText);
+    fit(g, &f_label, at, W - 2 * M - 32);
+    text(g, &f_label, 0xFFFFFF, RED, middle_center, at, W / 2, 78);
+  }
   if (d.sync_error) g.fillCircle(W - 8, H - 8, 5, c(g, RED));
 }
 
@@ -402,8 +485,11 @@ void duo(lgfx::LovyanGFX& g, const UiData& a, const UiData& b) {
   bg(g, 0, W / 2);
   setTheme(b.theme);
   bg(g, W / 2, W / 2);
-  runner(g, a, 0, W / 2, "Runner 1", false, nullptr);
-  runner(g, b, W / 2, W / 2, "Runner 2", false, nullptr);
+  char wxa[40], wxb[40];
+  weatherText(wxa, sizeof wxa, a);
+  weatherText(wxb, sizeof wxb, b);
+  runner(g, a, 0, W / 2, "Runner 1", false, wxa);
+  runner(g, b, W / 2, W / 2, "Runner 2", false, wxb);
   g.fillRect(W / 2 - 1, 20, 2, H - 40, c(g, TRACK));
   if (a.sync_error) g.fillCircle(8, H - 8, 5, c(g, RED));
   if (b.sync_error) g.fillCircle(W - 8, H - 8, 5, c(g, RED));
@@ -559,6 +645,7 @@ void button(lgfx::LovyanGFX& g, int x, int y, int w, int h, const char* label, u
   g.fillRoundRect(x, y, w, h, 12, c(g, bg));
   text(g, &f_label, fg, bg, middle_center, label, x + w / 2, y + h / 2);
 }
+
 
 bool keyAt(int x, int y, int layer, Key& k) {
   Key ks[48];
@@ -732,7 +819,7 @@ void linkStrava(lgfx::LovyanGFX& g, const char* url, const char* ip, bool relink
 
 void message(lgfx::LovyanGFX& g, const char* title, const char* line1, const char* line2) {
   g.fillScreen(c(g, BLACK));
-  header(g, "Next Mile Tracker", true);
+  header(g, "Next Mile Tracker 2.0", true);
   text(g, &f_title, WHITE, BLACK, top_center, title, 400, 180);
   if (line1) text(g, &f_body, GREY, BLACK, top_center, line1, 400, 262);
   if (line2) text(g, &f_body, GREY, BLACK, top_center, line2, 400, 304);

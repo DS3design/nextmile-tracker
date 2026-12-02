@@ -19,6 +19,10 @@
 #define WITHINGS_CLIENT_SECRET ""
 #define WAHOO_CLIENT_ID ""
 #define WAHOO_CLIENT_SECRET ""
+// https://apizone.suunto.com (OAuth application + Developer API subscription key; scope: workout)
+#define SUUNTO_CLIENT_ID ""
+#define SUUNTO_CLIENT_SECRET ""
+#define SUUNTO_SUBSCRIPTION_KEY ""
 // https://www.strava.com/settings/api (needs a Strava subscription)
 #define STRAVA_CLIENT_ID ""
 #define STRAVA_CLIENT_SECRET ""

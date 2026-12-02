@@ -4,7 +4,7 @@
 
 namespace src {
 
-enum Kind : uint8_t { NONE = 0, STRAVA, GARMIN, POLAR, GOOGLE, APPLE, COROS, INTERVALS, WHOOP, OURA, WITHINGS, WAHOO };
+enum Kind : uint8_t { NONE = 0, STRAVA, GARMIN, POLAR, GOOGLE, APPLE, COROS, INTERVALS, WHOOP, OURA, WITHINGS, WAHOO, SUUNTO };
 enum Result { OK, NET, AUTH, RATE, SCOPE, CONFIG };
 
 void begin();
@@ -31,6 +31,7 @@ Result applePush(const String& token, const String& json);
 void linkApple();
 
 Result sync(int year, bool full, uint8_t kinds);
+void reportProgress(int year, int month);  // implemented in main.cpp; repaints the loading screen per month
 Result syncLastYear(int year, uint8_t kinds);
 void unlink();
 const char* describe(Result r);

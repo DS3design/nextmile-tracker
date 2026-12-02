@@ -10,6 +10,7 @@ struct Req {
   String body;
   const char* contentType = "application/x-www-form-urlencoded";
   String auth;  // full Authorization header value
+  String extraName, extraValue;  // one extra header (Suunto's subscription key)
   JsonDocument* filter = nullptr;
   const char* accept = "application/json";
   String session;  // Mcp-Session-Id

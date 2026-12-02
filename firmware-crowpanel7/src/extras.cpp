@@ -18,8 +18,9 @@ namespace {
 const uint32_t FIREWORKS_MS = 2UL * 60 * 1000;  // new miles open with fireworks, then the chosen effect
 int stripLeds() { return constrain((int)app::cfg.ledCount, 1, ledfx::MAX_LEDS); }
 float stripMax() { return min(0.35f, 3.5f / stripLeds()); }  // about 10 LEDs at 35%: well inside USB power
-// Untested thresholds; tune on the real board using the reading shown on the settings page.
-const int DIM_ON = 950, DIM_OFF = 900, DARK_ON = 995, DARK_OFF = 985;
+// Calibrated on the CrowPanel 7" with the GY-2561 at 16x gain: lit room reads
+// ldr ~53 (ch0 ~6000), hand-covered ~720 (ch0 ~13), pitch dark 1000 (ch0 0).
+const int DIM_ON = 350, DIM_OFF = 200, DARK_ON = 850, DARK_OFF = 700;
 Adafruit_NeoPixel strip(10, -1, NEO_GRB + NEO_KHZ800);
 uint8_t tslAddr = 0;
 const uint32_t DARK_OFF_AFTER_MS = 2UL * 60 * 1000, WAKE_MS = 30UL * 1000;
@@ -36,10 +37,15 @@ uint32_t lastAccent = 0, previewUntil = 0;
 
 uint32_t lastLed = 0;
 
-extras::Weather wx;
-uint32_t wxAt = 0;
-bool wxTried = false, wantGeo = false;
+extras::Weather wx[2];  // per runner; runner 2 falls back to runner 1 until their zip is set
+uint32_t wxAt[2] = {};
+bool wxTried[2] = {}, wantGeo[2] = {};
 String wxStatus;
+
+String& placeOf(int r) { return r ? app::cfg.place2 : app::cfg.place; }
+String& placeNameOf(int r) { return r ? app::cfg.placeName2 : app::cfg.placeName; }
+float& latOf(int r) { return r ? app::cfg.lat2 : app::cfg.lat; }
+float& lonOf(int r) { return r ? app::cfg.lon2 : app::cfg.lon; }
 
 ledfx::Px px[ledfx::MAX_LEDS];
 
@@ -69,11 +75,13 @@ void effect(int e, bool busy = false) {
 }
 
 // TSL2561 visible+IR channel, mapped so 0 = bright daylight and 1000 = pitch dark. -1 = no sensor.
+int lastCh0 = -1;  // raw sensor channel, for heartbeat diagnostics
 int tslDarkness() {
   if (!tslAddr) return -1;
   uint8_t d[2];
   if (!board::i2cRead(tslAddr, 0xAC, d, 2)) return -1;
-  int ch0 = d[0] | d[1] << 8;  // 402 ms, 1x gain: roughly 0 in the dark to 65535 in sunlight
+  int ch0 = d[0] | d[1] << 8;  // 402 ms, 16x gain
+  lastCh0 = ch0;
   float v = 1000 - 250 * log10f(1 + ch0);
   return v < 0 ? 0 : (int)v;
 }
@@ -117,23 +125,23 @@ void ledLoop() {
   ledWrite(0, 0);
 }
 
-bool geocode() {
-  String q = app::cfg.place;
+bool geocode(int r) {
+  String q = placeOf(r);
   q.trim();
   if (q.length() < 2) {
-    app::cfg.lat = app::cfg.lon = 0;
-    app::cfg.placeName = "";
+    latOf(r) = lonOf(r) = 0;
+    placeNameOf(r) = "";
     return true;
   }
   JsonDocument doc, filter;
   JsonObject f = filter["results"][0].to<JsonObject>();
   f["name"] = f["admin1"] = f["country_code"] = f["latitude"] = f["longitude"] = true;
-  net::Req r;
-  r.url = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" + net::urlEncode(q);
+  net::Req rq;
+  rq.url = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=" + net::urlEncode(q);
   bool digits = q.length() == 5 && strspn(q.c_str(), "0123456789") == 5;
-  if (digits) r.url += "&countryCode=US";
-  r.filter = &filter;
-  int code = net::call(r, doc);
+  if (digits) rq.url += "&countryCode=US";
+  rq.filter = &filter;
+  int code = net::call(rq, doc);
   if (code != 200) {
     wxStatus = "Couldn't look up that place (" + String(code) + ")";
     return false;
@@ -141,76 +149,147 @@ bool geocode() {
   JsonObject res = doc["results"][0];
   if (res.isNull()) {
     wxStatus = "Place not found: " + q;
-    app::cfg.lat = app::cfg.lon = 0;
-    app::cfg.placeName = "";
+    latOf(r) = lonOf(r) = 0;
+    placeNameOf(r) = "";
     app::saveSettings();
     return true;
   }
-  app::cfg.lat = res["latitude"] | 0.0f;
-  app::cfg.lon = res["longitude"] | 0.0f;
+  latOf(r) = res["latitude"] | 0.0f;
+  lonOf(r) = res["longitude"] | 0.0f;
   String n = res["name"] | "";
   const char* a = res["admin1"] | "";
   if (*a) n += ", " + String(a);
-  app::cfg.placeName = n;
+  placeNameOf(r) = n;
   app::saveSettings();
   return true;
 }
 
-bool fetchWeather() {
+void fetchAlert(int r) {  // National Weather Service active alerts for the runner's point (US only)
+  JsonDocument doc, filter;
+  filter["features"][true]["properties"]["event"] = true;
+  filter["features"][true]["properties"]["severity"] = true;
+  net::Req q;
+  char url[160];
+  snprintf(url, sizeof url, "https://api.weather.gov/alerts/active?point=%.4f,%.4f", latOf(r), lonOf(r));
+  q.url = url;
+  q.filter = &filter;
+  q.userAgent = "(Next Mile Tracker, nextmileapparel)";
+  wx[r].alert = false;
+  if (net::call(q, doc) != 200) return;
+  for (JsonObject f : doc["features"].as<JsonArray>()) {
+    const char* sev = f["properties"]["severity"] | "";
+    if (strcmp(sev, "Extreme") && strcmp(sev, "Severe") && strcmp(sev, "Moderate")) continue;  // minor alerts stay quiet
+    const char* ev = f["properties"]["event"] | "";
+    if (!*ev) continue;
+    snprintf(wx[r].alertText, sizeof wx[r].alertText, "%s", ev);
+    for (char* p = wx[r].alertText; *p; p++) *p = toupper(*p);
+    wx[r].alert = true;
+    break;
+  }
+}
+
+bool fetchWeather(int r) {
   JsonDocument doc, filter;
   filter["current"]["temperature_2m"] = filter["current"]["weather_code"] = filter["current"]["wind_speed_10m"] = true;
   filter["daily"]["temperature_2m_max"] = filter["daily"]["temperature_2m_min"] = true;
-  filter["daily"]["precipitation_probability_max"] = filter["daily"]["weather_code"] = true;
-  net::Req r;
-  char url[320];
+  filter["daily"]["precipitation_probability_max"] = filter["daily"]["weather_code"] = filter["daily"]["time"] = true;
+  filter["hourly"]["temperature_2m"] = filter["hourly"]["precipitation_probability"] = filter["hourly"]["time"] = true;
+  net::Req q;
+  char url[360];
   snprintf(url, sizeof url,
            "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
            "&current=temperature_2m,weather_code,wind_speed_10m"
            "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code"
-           "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=3",
-           app::cfg.lat, app::cfg.lon);
-  r.url = url;
-  r.filter = &filter;
-  int code = net::call(r, doc);
+           "&hourly=temperature_2m,precipitation_probability"
+           "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=10&forecast_hours=48",
+           latOf(r), lonOf(r));
+  q.url = url;
+  q.filter = &filter;
+  int code = net::call(q, doc);
   if (code != 200 || doc["current"].isNull()) {
     wxStatus = "Weather unavailable (" + String(code) + ")";
     return false;
   }
-  wx.temp = lroundf(doc["current"]["temperature_2m"] | 0.0f);
-  wx.code = doc["current"]["weather_code"] | 0;
-  wx.wind = lroundf(doc["current"]["wind_speed_10m"] | 0.0f);
-  wx.hi = lroundf(doc["daily"]["temperature_2m_max"][0] | 0.0f);
-  wx.lo = lroundf(doc["daily"]["temperature_2m_min"][0] | 0.0f);
-  wx.rain = doc["daily"]["precipitation_probability_max"][0] | 0;
+  wx[r].temp = lroundf(doc["current"]["temperature_2m"] | 0.0f);
+  wx[r].code = doc["current"]["weather_code"] | 0;
+  wx[r].wind = lroundf(doc["current"]["wind_speed_10m"] | 0.0f);
+  wx[r].hi = lroundf(doc["daily"]["temperature_2m_max"][0] | 0.0f);
+  wx[r].lo = lroundf(doc["daily"]["temperature_2m_min"][0] | 0.0f);
+  wx[r].rain = doc["daily"]["precipitation_probability_max"][0] | 0;
   JsonObject dy = doc["daily"];
-  wx.ndays = 0;
-  for (int i = 0; i < 3 && !dy["temperature_2m_max"][i].isNull(); i++, wx.ndays++)
-    wx.days[i] = {(int)lroundf(dy["temperature_2m_max"][i] | 0.0f), (int)lroundf(dy["temperature_2m_min"][i] | 0.0f),
-                  dy["precipitation_probability_max"][i] | 0, dy["weather_code"][i] | 0};
-  wx.valid = true;
+  wx[r].ndays = 0;
+  for (int i = 0; i < 10 && !dy["temperature_2m_max"][i].isNull(); i++, wx[r].ndays++) {
+    wx[r].days[i].hi = lroundf(dy["temperature_2m_max"][i] | 0.0f);
+    wx[r].days[i].lo = lroundf(dy["temperature_2m_min"][i] | 0.0f);
+    wx[r].days[i].rain = dy["precipitation_probability_max"][i] | 0;
+    wx[r].days[i].code = dy["weather_code"][i] | 0;
+    wx[r].days[i].name[0] = 0;
+    if (i == 0) snprintf(wx[r].days[i].name, 8, "TODAY");
+    else {
+      const char* iso = dy["time"][i] | "";  // YYYY-MM-DD local
+      struct tm tmv = {};
+      if (strlen(iso) == 10) {
+        tmv.tm_year = atoi(iso) - 1900; tmv.tm_mon = atoi(iso + 5) - 1; tmv.tm_mday = atoi(iso + 8);
+        mktime(&tmv);
+        strftime(wx[r].days[i].name, 8, "%a", &tmv);
+        for (char* p = wx[r].days[i].name; *p; p++) *p = toupper(*p);
+      }
+    }
+  }
+  // Next 24 hours, starting at the current local hour.
+  JsonObject hy = doc["hourly"];
+  wx[r].nhours = 0;
+  time_t nowt = time(nullptr);
+  struct tm nowtm;
+  localtime_r(&nowt, &nowtm);
+  char cur[14];
+  strftime(cur, sizeof cur, "%Y-%m-%dT%H", &nowtm);
+  int start = -1;
+  for (int i = 0; i < 48; i++) {
+    const char* iso = hy["time"][i] | "";
+    if (strncmp(iso, cur, 13) == 0) { start = i; break; }
+  }
+  if (start >= 0) {
+    for (int i = 0; i < 24 && !hy["time"][start + i].isNull(); i++) {
+      wx[r].hours[i].temp = lroundf(hy["temperature_2m"][start + i] | 0.0f);
+      wx[r].hours[i].rain = hy["precipitation_probability"][start + i] | 0;
+      const char* iso = hy["time"][start + i];  // ...THH:MM
+      int hh = atoi(iso + 11);
+      snprintf(wx[r].hours[i].lbl, 6, "%d%c", hh % 12 == 0 ? 12 : hh % 12, hh < 12 ? 'A' : 'P');
+    }
+    wx[r].nhours = 24;
+    for (int i = 0; i < 24; i++) if (hy["time"][start + i].isNull()) { wx[r].nhours = i; break; }
+  }
+  wx[r].valid = true;
   wxStatus = "";
+  fetchAlert(r);
   return true;
 }
 
 void weatherLoop(bool netUp) {
   if (!netUp) return;
   uint32_t now = millis();
-  if (wantGeo) {
-    wantGeo = false;
-    wx.valid = false;
-    wxTried = false;
-    if (!geocode()) wantGeo = true, wxTried = true, wxAt = now;
+  const int nrun = app::cfg.duo ? 2 : 1;
+  bool fetched = false;
+  for (int r = 0; r < nrun; r++) {
+    if (wantGeo[r]) {
+      wantGeo[r] = false;
+      wx[r].valid = false;
+      wxTried[r] = false;
+      if (!geocode(r)) wantGeo[r] = true, wxTried[r] = true, wxAt[r] = now;
+    }
+    if (latOf(r) == 0 && lonOf(r) == 0) {
+      wx[r].valid = false;
+      continue;
+    }
+    const uint32_t every = wx[r].valid ? WX_EVERY_MS : WX_RETRY_MS;
+    if (wxTried[r] && now - wxAt[r] < every) continue;
+    wxTried[r] = true;
+    wxAt[r] = now;
+    fetchWeather(r);
+    fetched = true;
   }
-  if (app::cfg.lat == 0 && app::cfg.lon == 0) {
-    wx.valid = false;
-    return;
-  }
-  uint32_t every = wx.valid ? WX_EVERY_MS : WX_RETRY_MS;
-  if (wxTried && now - wxAt < every) return;
-  wxTried = true;
-  wxAt = now;
-  fetchWeather();
-  app::refresh();
+  if (fetched) app::refresh();
 }
 
 }  // namespace
@@ -219,7 +298,7 @@ namespace extras {
 
 void begin() {
   for (uint8_t a : {0x39, 0x29, 0x49}) {  // TSL2561 address depends on its ADDR pin
-    uint8_t on[2] = {0x80, 0x03}, timing[2] = {0x81, 0x02};
+    uint8_t on[2] = {0x80, 0x03}, timing[2] = {0x81, 0x12};  // 402 ms integration, 16x gain for indoor light
     if (board::i2cWrite(a, on, 2) && board::i2cWrite(a, timing, 2)) {
       tslAddr = a;
       break;
@@ -236,6 +315,7 @@ void begin() {
 void loop(bool netUp) {
   readLight();
   ledLoop();
+  buzzLoop();
   weatherLoop(netUp);
 }
 
@@ -257,6 +337,8 @@ uint8_t backlight() {
 
 void wake() { wakeUntil = millis() + WAKE_MS; }
 int lightRaw() { return (int)lightAvg; }
+int lightCh0() { return lastCh0; }
+bool dimmed() { return dim; }
 
 void newRun(uint32_t ageMs) {
   newRunOn = true;
@@ -265,18 +347,50 @@ void newRun(uint32_t ageMs) {
 
 bool celebrating() { return newRunOn && millis() - newRunAt < NEWRUN_MS; }
 
+void fanfare();  // defined below
+
 void milestone() {
   milestoneOn = true;
   milestoneAt = millis();
   newRun();
+  if (app::cfg.buzzFx) fanfare();
+}
+
+// Buzzer fanfare: the passive buzzer is behind the STC8 controller at 0x30
+// (byte 246 = on, 247 = off, fixed tone), so the "tune" is timed beeps.
+// Non-blocking: stepped from loop(). Opt-in via the settings page.
+const uint16_t FANFARE_MS[] = {90, 90, 90, 90, 180, 120, 90, 90, 400};  // on/off pairs, ends off
+uint8_t fanfareStep = 0xFF;  // 0xFF = idle
+uint32_t fanfareAt = 0;
+
+void buzzLoop() {
+  if (fanfareStep == 0xFF) return;
+  uint32_t now = millis();
+  if (now - fanfareAt < FANFARE_MS[fanfareStep]) return;
+  fanfareAt = now;
+  if (++fanfareStep >= sizeof(FANFARE_MS) / sizeof(FANFARE_MS[0])) {
+    fanfareStep = 0xFF;
+    uint8_t v = 247;
+    board::i2cWrite(0x30, &v, 1);  // make sure it ends silent
+    return;
+  }
+  uint8_t v = fanfareStep % 2 == 0 ? 246 : 247;
+  board::i2cWrite(0x30, &v, 1);
+}
+
+void fanfare() {
+  fanfareStep = 0;
+  fanfareAt = millis();
+  uint8_t v = 246;
+  board::i2cWrite(0x30, &v, 1);
 }
 
 void dismiss() { milestoneOn = false; }
 void setAhead(bool a) { ahead = a; }
 void setSetup(bool on) { setupMode = on; }
 
-const Weather& weather() { return wx; }
-void locationChanged() { wantGeo = true; }
+const Weather& weather(int r) { return r == 1 && wx[1].valid ? wx[1] : wx[0]; }
+void locationChanged(int r) { wantGeo[r ? 1 : 0] = true; }
 String weatherStatus() { return wxStatus; }
 
 const char* describe(int c) {

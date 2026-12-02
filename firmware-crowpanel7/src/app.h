@@ -20,6 +20,9 @@ struct Settings {
   String place;           // weather location as typed (ZIP or city)
   String placeName;       // resolved name, e.g. "Orangevale, California"
   float lat = 0, lon = 0;
+  String place2;          // runner 2's weather location; empty = same as runner 1
+  String placeName2;
+  float lat2 = 0, lon2 = 0;
   bool duo = false;       // two-runner mode: a second person with their own link, name, goal and what counts
   String name2;
   float goalMi2 = 0;
@@ -28,6 +31,7 @@ struct Settings {
   bool nightClock = true; // dark room: big dim clock instead of turning the screen off
   uint8_t ledFx = 5;      // ledfx::Effect after new miles' opening fireworks
   uint8_t ledCount = 10;  // LEDs on the strip
+  bool buzzFx = false;    // buzzer fanfare on goals/milestones (opt-in)
 };
 
 namespace app {

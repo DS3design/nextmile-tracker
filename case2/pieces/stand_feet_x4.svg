@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220mm" height="220mm" viewBox="0 0 220 220">
+<!-- Next Mile Tracker case. Red = cut, black = engrave. Grey labels are notes: hide or delete before cutting. -->
+<g id="notes" fill="#999999" font-family="sans-serif" font-size="3.2">
+<text x="1.20" y="99.19">STAND FEET x4</text>
+<text x="56.35" y="99.19">STAND FEET x4</text>
+<text x="111.50" y="99.19">STAND FEET x4</text>
+<text x="166.65" y="99.19">STAND FEET x4</text>
+</g><g id="engrave">
+</g><g id="cut">
+<path transform="translate(1.275,99.232)" stroke="#ff0000" stroke-width="0.1" fill="none" d="M52.075,15.978 L52.075,20.075 L-0.075,20.075 L-0.075,13.966 L14.217,1.460 L12.458,8.026 L41.581,15.829 L44.702,4.181 L52.075,15.978 Z"/>
+<path transform="translate(56.425,99.232)" stroke="#ff0000" stroke-width="0.1" fill="none" d="M52.075,15.978 L52.075,20.075 L-0.075,20.075 L-0.075,13.966 L14.217,1.460 L12.458,8.026 L41.581,15.829 L44.702,4.181 L52.075,15.978 Z"/>
+<path transform="translate(111.575,99.232)" stroke="#ff0000" stroke-width="0.1" fill="none" d="M52.075,15.978 L52.075,20.075 L-0.075,20.075 L-0.075,13.966 L14.217,1.460 L12.458,8.026 L41.581,15.829 L44.702,4.181 L52.075,15.978 Z"/>
+<path transform="translate(166.725,99.232)" stroke="#ff0000" stroke-width="0.1" fill="none" d="M52.075,15.978 L52.075,20.075 L-0.075,20.075 L-0.075,13.966 L14.217,1.460 L12.458,8.026 L41.581,15.829 L44.702,4.181 L52.075,15.978 Z"/>
+</g></svg>

@@ -38,6 +38,8 @@ struct UiData {
   bool wx_valid = false;
   int wx_temp = 0, wx_rain = 0;  // F, today's max rain chance %
   const char* wx_desc = "";
+  bool wx_alert = false;
+  char wx_alertText[96] = "";
   DayFc fc[3];
   float today_m = 0, week_m = 0, month_m = 0;  // this runner's miles today, since Monday, this month
   int theme = 0;            // this runner's colour theme
@@ -51,6 +53,23 @@ void setTheme(int i);
 uint32_t accent();  // current theme's accent colour, 0xRRGGBB
 void init();
 void main(lgfx::LovyanGFX& g, const UiData& d);
+// Full-screen weather: 10-day grid or 24-hour list, switched by `hourlyTab`.
+struct WxHour { int temp = 0, rain = 0; char lbl[6] = ""; };
+struct WxDetail {
+  bool valid = false;
+  int temp = 0, wind = 0;
+  const char* desc = "";
+  char place[48] = "";
+  bool alert = false;
+  char alertText[96] = "";
+  DayFc days[10];
+  int ndays = 0;
+  WxHour hours[24];
+  int nhours = 0;
+};
+void weather(lgfx::LovyanGFX& g, const WxDetail& w, bool hourlyTab);
+// Returns 1 if a tab was hit (`hourlyTab` updated), 0 otherwise. Tabs live in the top bar.
+int weatherTabHit(int x, int y, bool& hourlyTab);
 // Two-runner mode: split down the middle, and a tap shows the pair's combined miles.
 void duo(lgfx::LovyanGFX& g, const UiData& a, const UiData& b);
 // sharedGoal: miles the pair aim for together; 0 = both goals added up.
