@@ -1128,6 +1128,11 @@ Result sync(int year, bool full, uint8_t kinds) {
   if (acts::totals().year != year) full = true;
   std::vector<Act> v;
   Result r;
+  time_t w0 = time(nullptr) - 30 * 86400;
+  struct tm wlt;
+  localtime_r(&w0, &wlt);
+  int32_t winSince = (int32_t)(acts::daysFromCivil(wlt.tm_year + 1900, wlt.tm_mon + 1, wlt.tm_mday) * 86400 +
+                               wlt.tm_hour * 3600 + wlt.tm_min * 60 + wlt.tm_sec);
   switch (k) {
     case STRAVA:
       r = full ? fetchStrava(acts::localYearStart(year) - 86400, 0, 30, kinds, v) : fetchStrava(0, 0, 1, kinds, v);
@@ -1141,7 +1146,7 @@ Result sync(int year, bool full, uint8_t kinds) {
       localtime_r(&from, &t);
       r = fetchGoogle(ymd(t.tm_year + 1900, t.tm_mon + 1, t.tm_mday), ymd(year + 1, 1, 1), kinds, v);
       if (r == OK && !full) {
-        acts::mergeWindow(year, v);
+        acts::mergeWindow(year, winSince, v);
         return OK;
       }
       break;
@@ -1150,7 +1155,7 @@ Result sync(int year, bool full, uint8_t kinds) {
       time_t now = time(nullptr);
       r = fetchCoros(full ? acts::localYearStart(year) : now - 30 * 86400, now, kinds, v);
       if (r == OK && !full) {
-        acts::mergeWindow(year, v);
+        acts::mergeWindow(year, winSince, v);
         return OK;
       }
       break;
@@ -1164,7 +1169,7 @@ Result sync(int year, bool full, uint8_t kinds) {
       time_t now = time(nullptr);
       r = fetchRange(full ? acts::localYearStart(year) : now - 30 * 86400, now, kinds, v);
       if (r == OK && !full) {
-        acts::mergeWindow(year, v);
+        acts::mergeWindow(year, winSince, v);
         return OK;
       }
       break;
@@ -1177,7 +1182,7 @@ Result sync(int year, bool full, uint8_t kinds) {
   }
   if (r != OK) return r;
   if (full) acts::replaceYear(year, v);
-  else acts::mergeWindow(year, v);
+  else acts::mergeWindow(year, winSince, v);
   return OK;
 }
 

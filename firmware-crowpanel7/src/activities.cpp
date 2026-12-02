@@ -161,22 +161,16 @@ void replaceYear(int year, const std::vector<Act>& all) {
   save();
 }
 
-void mergeWindow(int year, const std::vector<Act>& recent) {
+void mergeWindow(int year, int32_t since, const std::vector<Act>& recent) {
   newYear(year);
-  if (recent.empty()) {
-    runs.clear();
-  } else {
-    int32_t oldest = INT32_MAX;
-    for (const Act& a : recent) oldest = min(oldest, a.local);
-    for (size_t i = 0; i < runs.size();) {
-      bool keep = runs[i].local < oldest;
-      for (const Act& a : recent) keep = keep || (a.id == runs[i].id && a.counts && a.year == year);
-      if (keep) i++;
-      else runs.erase(runs.begin() + i);
-    }
-    for (const Act& a : recent)
-      if (a.counts && a.year == year) upsert(a);
+  for (size_t i = 0; i < runs.size();) {
+    bool keep = runs[i].local < since;
+    for (const Act& a : recent) keep = keep || (a.id == runs[i].id && a.counts && a.year == year);
+    if (keep) i++;
+    else runs.erase(runs.begin() + i);
   }
+  for (const Act& a : recent)
+    if (a.counts && a.year == year) upsert(a);
   recompute();
   save();
 }

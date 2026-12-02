@@ -39,7 +39,7 @@ void clear();
 // Full re-read of `year`: replaces everything cached.
 void replaceYear(int year, const std::vector<Act>& all);
 // Latest N activities. Cached runs inside the returned window that are missing were deleted or retyped.
-void mergeWindow(int year, const std::vector<Act>& recent);
+void mergeWindow(int year, int32_t since, const std::vector<Act>& recent);
 // Append-only sources (Polar, Apple): add/update, never delete.
 void merge(int year, const std::vector<Act>& add);
 void setLastYear(int year, float meters);
