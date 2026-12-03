@@ -96,6 +96,26 @@ def detect_chip_kind(port, log):
     return None
 
 
+def esptool_erase(port, log, chip='esp32'):
+    """Wipe the entire flash: firmware, filesystem, settings. Returns board to blank."""
+    args = ['--chip', chip, '--port', port, 'erase-flash']
+    oldout, olderr = sys.stdout, sys.stderr
+
+    class Tee:
+        def write(self, s):
+            log(s.rstrip())
+            olderr.write(s)
+        def flush(self):
+            pass
+
+    sys.stderr = Tee()
+    sys.stdout = Tee()
+    try:
+        esptool.main(args)
+    finally:
+        sys.stdout, sys.stderr = oldout, olderr
+
+
 def reset_and_read(port, seconds, log):
     """Reset the board and read serial lines for `seconds`. Returns lines."""
     s = serial.Serial()
@@ -168,6 +188,8 @@ class App(tk.Tk):
         self.flash_btn.pack(side='left', padx=8)
         self.flip_btn = ttk.Button(btns, text='Screen is upside down', command=self.do_flip, state='disabled')
         self.flip_btn.pack(side='left')
+        self.erase_btn = ttk.Button(btns, text='Erase board (uninstall)', command=self.do_erase)
+        self.erase_btn.pack(side='left', padx=8)
         self.keep_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(btns, text='Keep saved miles/settings (skip filesystem)', variable=self.keep_var).pack(side='left', padx=10)
 
@@ -202,7 +224,7 @@ class App(tk.Tk):
                     self.status_var.set(payload)
                 elif kind == 'done':
                     self.busy = False
-                    for b in (self.detect_btn, self.flash_btn):
+                    for b in (self.detect_btn, self.flash_btn, self.erase_btn):
                         b.config(state='normal')
                     ok, msg = payload
                     if ok:
@@ -257,7 +279,7 @@ class App(tk.Tk):
         if self.busy:
             return
         self.busy = True
-        for b in (self.detect_btn, self.flash_btn, self.flip_btn):
+        for b in (self.detect_btn, self.flash_btn, self.flip_btn, self.erase_btn):
             b.config(state='disabled')
         self.work_q.put(('status', status))
         threading.Thread(target=target, daemon=True).start()
@@ -317,6 +339,25 @@ class App(tk.Tk):
                 continue
             imgs.append((off, fw_path(name)))
         return imgs
+
+    def do_erase(self):
+        if not messagebox.askyesno('Erase board?',
+                                   'This wipes everything - firmware, saved miles, WiFi and settings. '
+                                   'The board goes back to blank. Continue?'):
+            return
+        self._start(self._erase_work, 'Erasing board...')
+
+    def _erase_work(self):
+        port = self._port()
+        b = self._board()
+        try:
+            self.log(f'--- erasing all flash on {port} ---')
+            esptool_erase(port, self.log, chip=b.get('chip', 'esp32'))
+            self.work_q.put(('status', 'Erased - the board is blank and ready for another project.'))
+            self.work_q.put(('done', (False, '')))
+        except Exception as e:
+            self.work_q.put(('status', f'Erase failed: {e}'))
+            self.work_q.put(('done', (False, '')))
 
     def do_flash(self):
         self._start(lambda: self._flash_work(self._fw()['file']), 'Flashing...')
