@@ -55,7 +55,8 @@ def esptool_write(port, images, log, baud='460800', chip='esp32'):
     class Tee:
         def write(self, s):
             log(s.rstrip())
-            olderr.write(s)
+            if olderr is not None:
+                olderr.write(s)
         def flush(self):
             pass
 
@@ -104,7 +105,8 @@ def esptool_erase(port, log, chip='esp32'):
     class Tee:
         def write(self, s):
             log(s.rstrip())
-            olderr.write(s)
+            if olderr is not None:
+                olderr.write(s)
         def flush(self):
             pass
 
