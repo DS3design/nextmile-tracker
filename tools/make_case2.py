@@ -37,7 +37,7 @@ TF_X, TF_W = 154.0, 18.0                # microSD slot on the top edge after the
 LED_X0, LED_Y = 85.0, 14.0              # charge/power LEDs beside the BAT connector after the flip
 # GY-2561 niche: merged into the pocket cavity in the bottom band (clear of the
 # connector overhang zone), facing forward through a window in the front plate.
-LIGHT_NX, LIGHT_NY = 26.0, 118.0        # niche corner — left of the plug overhang zone
+LIGHT_NX, LIGHT_NY = 30.0, 112.0        # niche corner — right of the engraved logo, left of the plug overhang zone, overlapping the board cavity 3mm so sensor wires route inside
 LIGHT_NW, LIGHT_NH = 22.0, 10.0         # niche size (module ~15x21mm, wires drop into the cavity)
 HOLE_INSET, HOLE_D = 5.0, 3.3           # PCB corner mounting holes, M3 clearance
 
@@ -79,7 +79,8 @@ def plate(inner=None, extra=()):
 
 def pocket_shape():
     """Board outline plus downward overhang room for the bottom-edge plugs and the
-    light-sensor niche — one connected cavity so no layer breaks into floating pieces."""
+    light-sensor niche — one connected cavity so no layer breaks into floating pieces.
+    The niche overlaps the board cavity by 3 mm so the sensor's wires route inside."""
     pcb = box(BX - CLEAR, BY - CLEAR, BX + PCB_W + CLEAR, BY + PCB_H + CLEAR)
     over = box(BX + CONN_X0, BY + PCB_H, BX + CONN_X1, BY + PCB_H + CONN_UP)
     niche = box(BX + LIGHT_NX, LIGHT_NY, BX + LIGHT_NX + LIGHT_NW, LIGHT_NY + LIGHT_NH)
@@ -90,14 +91,10 @@ def usb_notch():
     return box(-1, BY + USB_Y - USB_W / 2, BX + 1, BY + USB_Y + USB_W / 2)
 
 
-def edge_slots():
-    """Vertical capsule pinholes in the right side wall: pin access for BOOT/RESET and
-    sound in for the mic. Holes never sever the frame, unlike the old edge-open slots
-    that snapped every pocket layer into disconnected floating pieces."""
-    cx = OUT_W - SIDE / 2
-    return [rrect(cx - 1.6, BY + RST_Y - 5, 3.2, 10, 1.6),
-            rrect(cx - 1.6, BY + BOOT_Y - 5, 3.2, 10, 1.6),
-            rrect(cx - 1.6, BY + MIC_Y - 2, 3.2, 4, 1.6)]
+# No pinholes for BOOT/RESET or the mic: holes enclosed in the side wall can't reach
+# the buttons (they sit on the board, not under the wall) and offer no sound path,
+# and opening them to the edge would re-split every pocket layer into floating pieces.
+# Flashing/erasing uses USB auto-reset, and no firmware feature uses the mic.
 
 
 # No external microSD access: any edge opening cuts a pocket ring once, and two cuts
@@ -125,7 +122,7 @@ def parts():
     # 1 front: screen window; logo + text engraved in the bottom band
     window = rrect(BX + VIEW_X, BY + VIEW_Y, VIEW_W, VIEW_H, 1.5)
     band_y = BY + PCB_H + 2
-    eng = [mc.trace(nm, dark, SIDE + 2, band_y - 1, 30, BOTTOM - 2),
+    eng = [mc.trace(nm, dark, SIDE + 1, band_y - 1, 26, BOTTOM - 2),
            mc.text_path('NEXT MILE TRACKER 2.0', OUT_W / 2 + 14, band_y + 6.5, 4.8),
            mc.text_path('PACEGIVING 2026', OUT_W / 2 + 14, band_y + 13.0, 4.3)]
     P.append(('1 FRONT', plate(window, [light_window(), usb_notch()]), eng))
@@ -140,7 +137,7 @@ def parts():
     # and the light-sensor niche below the board
     pcb = pocket_shape()
     for i in range(POCKETS):
-        P.append((f'{3 + i} POCKET', plate(pcb, [usb_notch(), *edge_slots(), *pcb_holes()]), []))
+        P.append((f'{3 + i} POCKET', plate(pcb, [usb_notch(), *pcb_holes()]), []))
 
     # back: vents, light-sensor window, RESET/BOOT labels, DS3design logo.
     # No external wire holes: LED strip, light sensor, speaker and buzzer all

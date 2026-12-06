@@ -19,8 +19,9 @@ BOOT_Y = 52.0; RST_Y = 41.0; MIC_Y = 22.0;
 TF_X = 154.0; TF_W = 18.0;
 LED_X0 = 85.0; LED_Y = 14.0;
 // GY-2561 niche merged into the pocket cavity in the bottom band, facing forward
-// through a window in the front plate (left of the plug overhang zone)
-LIGHT_NX = 26.0; LIGHT_NY = 118.0; LIGHT_NW = 22.0; LIGHT_NH = 10.0;
+// through a window in the front plate (right of the engraved logo, left of the
+// plug overhang zone); it overlaps the board cavity 3 mm so sensor wires route inside
+LIGHT_NX = 30.0; LIGHT_NY = 112.0; LIGHT_NW = 22.0; LIGHT_NH = 10.0;
 HOLE_INSET = 5.0; HOLE_D = 3.3;
 
 // ---- case ----
@@ -61,8 +62,8 @@ module plate2d() {
   }
 }
 
-// shared pocket-layer cut set: cavity (board + plug overhang + sensor niche),
-// USB notch, BOOT/RESET/MIC pinholes. Exactly ONE edge opening (USB) per layer —
+// shared pocket-layer cut set: cavity (board + plug overhang + sensor niche) and
+// the USB notch. Exactly ONE edge opening (USB) per layer —
 // every extra edge opening cuts the frame ring again and leaves floating pieces.
 module pocket_cuts() {
   // cavity: board + plug overhang below the bottom edge + sensor niche
@@ -72,16 +73,12 @@ module pocket_cuts() {
     square([CONN_X1 - CONN_X0, CONN_UP]);
   translate([BX + LIGHT_NX, OUT_H - (LIGHT_NY + LIGHT_NH)])
     square([LIGHT_NW, LIGHT_NH]);
-  // USB notch on the left edge
+  // USB notch on the left edge — the only edge opening
   translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
     square([BX + 2, USB_W]);
-  // BOOT/RESET pinholes + mic sound hole: capsules inside the right side wall,
-  // never reaching either edge so the frame stays one connected piece
-  for (y = [RST_Y, BOOT_Y])
-    translate([OUT_W - SIDE / 2 - 1.6, OUT_H - (BY + y + 5)])
-      rrect2d(0, 0, 3.2, 10, 1.6);
-  translate([OUT_W - SIDE / 2 - 1.6, OUT_H - (BY + MIC_Y + 2)])
-    rrect2d(0, 0, 3.2, 4, 1.6);
+  // No BOOT/RESET pinholes or mic hole: enclosed wall holes can't reach the
+  // buttons (they sit on the board, not under the wall), and opening them to the
+  // edge would re-split every pocket layer into floating pieces
   pcb_holes();
 }
 
