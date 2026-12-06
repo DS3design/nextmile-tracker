@@ -18,18 +18,18 @@ CONN_X0 = 62.0; CONN_X1 = 128.0; CONN_UP = 7.0;
 BOOT_Y = 52.0; RST_Y = 41.0; MIC_Y = 22.0;
 TF_X = 154.0; TF_W = 18.0;
 LED_X0 = 85.0; LED_Y = 14.0;
-// GY-2561 niche below the PCB in the bottom band, facing forward through a
-// window in the front plate (right of the engraved logo, left of plug overhang)
-LIGHT_NX = 34.0; LIGHT_NY = 117.0; LIGHT_NW = 22.0; LIGHT_NH = 13.0;
+// GY-2561 niche merged into the pocket cavity in the bottom band, facing forward
+// through a window in the front plate (left of the plug overhang zone)
+LIGHT_NX = 26.0; LIGHT_NY = 118.0; LIGHT_NW = 22.0; LIGHT_NH = 10.0;
 HOLE_INSET = 5.0; HOLE_D = 3.3;
 
 // ---- case ----
-SIDE = 8.0; TOP = 8.0; BOTTOM = 16.0;
+SIDE = 8.0; TOP = 8.0; BOTTOM = 18.0;
 R = 4.0;
 CLEAR = 0.8;
 BOLT_D = 3.3; BOLT_INSET = 5.0;
 OUT_W = SIDE + PCB_W + SIDE;        // 196
-OUT_H = TOP + PCB_H + BOTTOM;       // 131
+OUT_H = TOP + PCB_H + BOTTOM;       // 133
 BX = SIDE; BY = TOP;
 TILT = 15;
 POCKETS = 7;
@@ -61,27 +61,27 @@ module plate2d() {
   }
 }
 
-// shared pocket-layer cut set: cavity, USB notch, TF top slot, BOOT/RESET/MIC side slots
+// shared pocket-layer cut set: cavity (board + plug overhang + sensor niche),
+// USB notch, BOOT/RESET/MIC pinholes. Exactly ONE edge opening (USB) per layer —
+// every extra edge opening cuts the frame ring again and leaves floating pieces.
 module pocket_cuts() {
-  // cavity: board + plug overhang below the bottom edge
+  // cavity: board + plug overhang below the bottom edge + sensor niche
   translate([BX - CLEAR, OUT_H - (BY + PCB_H + CLEAR)])
     square([PCB_W + 2 * CLEAR, PCB_H + 2 * CLEAR]);
   translate([BX + CONN_X0, OUT_H - (BY + PCB_H + CONN_UP)])
     square([CONN_X1 - CONN_X0, CONN_UP]);
+  translate([BX + LIGHT_NX, OUT_H - (LIGHT_NY + LIGHT_NH)])
+    square([LIGHT_NW, LIGHT_NH]);
   // USB notch on the left edge
   translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
     square([BX + 2, USB_W]);
-  // microSD access through the top edge (clear of the feet)
-  translate([BX + TF_X, OUT_H - (BY + 4)]) square([TF_W, BY + 5]);
-  // light-sensor niche below the board
-  translate([BX + LIGHT_NX, OUT_H - (LIGHT_NY + LIGHT_NH)])
-    square([LIGHT_NW, LIGHT_NH]);
-  // BOOT/RESET pinholes + mic sound slot through the right edge
+  // BOOT/RESET pinholes + mic sound hole: capsules inside the right side wall,
+  // never reaching either edge so the frame stays one connected piece
   for (y = [RST_Y, BOOT_Y])
-    translate([BX + PCB_W - 6, OUT_H - (BY + y + 5)])
-      square([OUT_W - (BX + PCB_W - 6) + 1, 10]);
-  translate([BX + PCB_W - 6, OUT_H - (BY + MIC_Y + 4)])
-    square([OUT_W - (BX + PCB_W - 6) + 1, 8]);
+    translate([OUT_W - SIDE / 2 - 1.6, OUT_H - (BY + y + 5)])
+      rrect2d(0, 0, 3.2, 10, 1.6);
+  translate([OUT_W - SIDE / 2 - 1.6, OUT_H - (BY + MIC_Y + 2)])
+    rrect2d(0, 0, 3.2, 4, 1.6);
   pcb_holes();
 }
 
@@ -101,6 +101,9 @@ translate([0, 0, zz(ZF)])
       // light-sensor window — GY-2561 reads room light through this
       translate([BX + LIGHT_NX + 4, OUT_H - (LIGHT_NY + 4 + 5)])
         rrect2d(0, 0, LIGHT_NW - 8, 5, 2);
+      // USB notch passes through the front too
+      translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
+        square([BX + 2, USB_W]);
     }
 
 // 2 BEZEL: 4 mm lip on the glass border; sensor niche passes through it
@@ -112,6 +115,8 @@ translate([0, 0, zz(ZBE)])
         rrect2d(0, 0, PCB_W - 2 * lip, PCB_H - 2 * lip, 2.0);
       translate([BX + LIGHT_NX, OUT_H - (LIGHT_NY + LIGHT_NH)])
         square([LIGHT_NW, LIGHT_NH]);
+      translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
+        square([BX + 2, USB_W]);
       pcb_holes();
     }
 
@@ -129,10 +134,10 @@ vc = BX + PCB_W / 2;
 translate([0, 0, zz(ZB)])
   linear_extrude(T)
     plate2d() {
-      // USB notch + TF slot pass through the back too
+      // USB notch passes through the back too; the microSD card is internal
+      // (installed at assembly) so there is no top slot anywhere
       translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
         square([BX + 2, USB_W]);
-      translate([BX + TF_X, OUT_H - (BY + 4)]) square([TF_W, BY + 5]);
       // charge/power LED shine-through holes
       for (i = [0:1])
         translate([BX + LED_X0 + i * 6, OUT_H - (BY + LED_Y)])
