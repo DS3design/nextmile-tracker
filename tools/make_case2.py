@@ -9,6 +9,7 @@ Unlike the original's floating pocket, this board is one rigid assembly bolted a
 corner holes; the case adds a bolted frame around it and an open cable channel at the top.
 """
 import os
+import math
 from shapely.geometry import box, Point, Polygon
 from shapely.affinity import rotate, translate
 import make_case as mc  # reuse rrect/kerf/path_of/text_path/trace/write/pack/centered
@@ -182,7 +183,19 @@ def main():
     os.makedirs(os.path.join(ROOT, 'case2', 'pieces'), exist_ok=True)
     for name, polys, eng in singles:
         slug = name.lower().replace(' ', '_').replace('/', '_')
-        mc.write(mc.centered(name, polys, eng), os.path.join(ROOT, 'case2', 'pieces', f'{slug}.svg'), mc.BED)
+        if len(polys) > 1:  # lay duplicates out in a grid; a single row overflows the bed
+            cols = math.ceil(math.sqrt(len(polys)))
+            gap = 3.0
+            pw = polys[0].bounds[2] - polys[0].bounds[0]
+            ph = polys[0].bounds[3] - polys[0].bounds[1]
+            rows = math.ceil(len(polys) / cols)
+            ox, oy = (mc.BED - cols * pw - (cols - 1) * gap) / 2, (mc.BED - rows * ph - (rows - 1) * gap) / 2
+            lay = [(name, p, eng,
+                    ox + (i % cols) * (pw + gap) - p.bounds[0],
+                    oy + (i // cols) * (ph + gap) - p.bounds[1]) for i, p in enumerate(polys)]
+        else:
+            lay = mc.centered(name, polys, eng)
+        mc.write(lay, os.path.join(ROOT, 'case2', 'pieces', f'{slug}.svg'), mc.BED)
     print('wrote', len(singles), 'single-piece files in case2/pieces')
     print(f'case {OUT_W:.0f} x {OUT_H:.0f} x {T * (3 + POCKETS):.0f} mm, {3 + POCKETS} layers')
 
