@@ -32,9 +32,9 @@ BOLT_D = 3.3; BOLT_INSET = 5.0;
 OUT_W = SIDE + PCB_W + SIDE;        // 196
 OUT_H = TOP + PCB_H + BOTTOM;       // 133
 BX = SIDE; BY = TOP;
-TILT = 15;
-POCKETS = 7;
-NLAYERS = 3 + POCKETS;              // front, bezel, 7 pockets, back
+TILT = 20;
+POCKETS = 5;
+NLAYERS = 3 + POCKETS;              // front, bezel, 5 pockets, back
 STACK = T * NLAYERS + 0.3;
 
 module rrect2d(x, y, w, h, r) {
@@ -145,10 +145,12 @@ translate([0, 0, zz(ZB)])
 
 // ---- stand feet (x2) ----
 module foot() {
+  // original case wedge, opening for 8 sheets of 3 mm (24 mm + glue clearance)
+  FOOT_OPEN = 8 * T + 0.3;
   difference() {
-    polygon([[0, 0], [52, 0], [52, 4], [42, 20], [16, 20], [0, 6]]);
-    translate([27, 8]) rotate([0, 0, -TILT])
-      translate([-STACK / 2, 0]) square([STACK, 34]);
+    polygon([[0, 0], [46, 0], [46, 4], [36, 18], [14, 18], [0, 6]]);
+    translate([24, 7]) rotate([0, 0, -TILT])
+      translate([-FOOT_OPEN / 2, 0]) square([FOOT_OPEN, 30]);
   }
 }
 // feet installed: each is 4 laser-cut layers stacked and glued; the notch grips
@@ -156,7 +158,7 @@ module foot() {
 // leaning TILT degrees back). EXPLODE drops them away from the case.
 for (sx = [25, OUT_W - 25 - 12])
   translate([sx, -14.72 - EXPLODE * 2, 39.16])
-    rotate([15, 0, 0]) rotate([0, 90, 0])
+    rotate([TILT, 0, 0]) rotate([0, 90, 0])
       for (i = [0:3])
         translate([0, 0, i * T]) linear_extrude(T) foot();
 

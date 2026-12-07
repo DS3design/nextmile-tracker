@@ -48,8 +48,8 @@ CLEAR = 0.8
 BOLT_D, BOLT_INSET = 3.3, 5.0
 OUT_W, OUT_H = SIDE + PCB_W + SIDE, TOP + PCB_H + BOTTOM
 BX, BY = SIDE, TOP
-TILT = 15
-POCKETS = 7                              # 21 mm behind the board for plugs + wire bend radius
+TILT = 20
+POCKETS = 5                              # 15 mm behind the board — Don built the case at 8 layers total
 STACK = T * (3 + POCKETS) + 0.3          # front + bezel + pockets + back
 
 
@@ -154,12 +154,13 @@ def parts():
     P.append((f'{3 + POCKETS} BACK', plate(None, [*leds, *buzz, *vents]), eng))
 
     # stand feet: the case's bottom edge drops into a notch tilted TILT degrees back;
-    # opening sized for 8 sheets of 3 mm basswood (24 mm + glue clearance)
+    # same wedge design as the original case, opening sized for 8 sheets of 3 mm
+    # basswood (24 mm + glue clearance)
     FOOT_OPEN = 8 * T + 0.3
-    foot = Polygon([(0, 0), (52, 0), (52, 4), (42, 20), (16, 20), (0, 6)])
-    notch = translate(rotate(box(-FOOT_OPEN / 2, 0, FOOT_OPEN / 2, 34), -TILT, origin=(0, 0)), 27, 8)
+    foot = Polygon([(0, 0), (46, 0), (46, 4), (36, 18), (14, 18), (0, 6)])
+    notch = translate(rotate(box(-FOOT_OPEN / 2, 0, FOOT_OPEN / 2, 30), -TILT, origin=(0, 0)), 24, 7)
     foot = kerf(foot.difference(notch))
-    foot = Polygon([(x, 20 - y) for x, y in foot.exterior.coords])
+    foot = Polygon([(x, 18 - y) for x, y in foot.exterior.coords])
     P.append(('STAND FOOT x2', foot, []))
     P.append(('STAND FOOT x2', foot, []))
     return P
