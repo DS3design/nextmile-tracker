@@ -581,6 +581,7 @@ void loadPhoto() {
   if (!f) return;
   const size_t n = f.size();
   uint8_t* buf = (uint8_t*)ps_malloc(n);
+  if (!photo) photo = (uint16_t*)ps_malloc(800 * 480 * 2);
   bool ok = buf && photo && f.read(buf, n) == n && jpeg.openRAM(buf, n, photoDraw);
   if (ok) {
     memset(photo, 0, 800 * 480 * 2);
