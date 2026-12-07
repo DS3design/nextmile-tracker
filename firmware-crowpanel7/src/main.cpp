@@ -4,7 +4,6 @@
 #include <JPEGDEC.h>
 #include <LittleFS.h>
 #include <Preferences.h>
-#include <SD.h>
 #include <SPI.h>
 #include <WiFi.h>
 #include <WiFiManager.h>
@@ -594,61 +593,6 @@ void loadPhoto() {
   if (ok) ui::setBackdrop(photo);
   free(buf);
   f.close();
-}
-
-// Photo slideshow from the microSD card: JPEGs in /photos cycle behind the
-// miles. SD is SPI on GPIO4/5/6 with its CS hardwired (always selected), so
-// GPIO8 is passed to the library as a dummy CS pin. Requires the DIP switches
-// in TF-Card position (S1=1, S0=1) — that disconnects the UART1-OUT port, so
-// the LED strip and the slideshow can't run at the same time.
-std::vector<String> sdPhotos;
-int sdIdx = -1;
-uint32_t slideAt = 0;
-const uint32_t SLIDE_MS = 5 * 60 * 1000;
-
-void* jfOpen(const char* fn, int32_t* size) {
-  File* f = new File(SD.open(fn, "r"));
-  if (!f || !*f) { delete f; return nullptr; }
-  *size = f->size();
-  return f;
-}
-void jfClose(void* h) { File* f = (File*)h; f->close(); delete f; }
-int32_t jfRead(JPEGFILE* p, uint8_t* buf, int32_t len) { return ((File*)p->fHandle)->read(buf, len); }
-int32_t jfSeek(JPEGFILE* p, int32_t pos) { ((File*)p->fHandle)->seek(pos); return pos; }
-
-void sdScan() {
-  SPI.begin(5, 4, 6, -1);  // SCK, MISO, MOSI
-  if (!SD.begin(8, SPI, 4000000)) {  // dummy CS on GPIO8 (card CS is tied)
-    Serial.println("sd: no card or wrong DIP position");
-    return;
-  }
-  File dir = SD.open("/photos");
-  const bool inPhotos = (bool)dir;
-  if (!dir) dir = SD.open("/");
-  while (File e = dir.openNextFile()) {
-    if (!e.isDirectory()) {
-      String n = e.name();
-      String low = n;
-      low.toLowerCase();
-      if (low.endsWith(".jpg") || low.endsWith(".jpeg")) {
-        if (n[0] != '/') n = String(inPhotos ? "/photos/" : "/") + n;
-        sdPhotos.push_back(n);
-      }
-    }
-    e.close();
-  }
-  dir.close();
-  Serial.printf("sd: %d photos\n", (int)sdPhotos.size());
-}
-
-bool sdSlideNext() {
-  if (sdPhotos.empty()) return false;
-  sdIdx = (sdIdx + 1) % sdPhotos.size();
-  bool ok = jpeg.open(sdPhotos[sdIdx].c_str(), jfOpen, jfClose, jfRead, jfSeek, photoDraw);
-  if (ok) decodePhotoJpeg();
-  Serial.printf("slide %s %s\n", sdPhotos[sdIdx].c_str(), ok ? "ok" : "failed");
-  if (ok) ui::setBackdrop(photo);
-  return ok;
 }
 
 void onNetUp() {
@@ -1559,11 +1503,8 @@ void setup() {
   setenv("TZ", app::cfg.tz.c_str(), 1);
   tzset();
   if (!LittleFS.begin(false)) Serial.println("LittleFS mount failed; skipping intro");
-  // SD uses GPIO4/5/6/8, which the V3 board wired to LCD data lines — scanning there would blank the display.
-  if (board::version() == board::V1) sdScan();
-  if (!sdPhotos.empty() && sdSlideNext()) {
-    // slideshow replaces the uploaded photo
-  } else loadPhoto();
+  // microSD slot is covered by the case — the card is not used
+  loadPhoto();
   src::begin();
   snap();
   src::use(1);
@@ -1589,11 +1530,6 @@ void setup() {
 void loop() {
   if (wantReset) factoryReset();
   if (wantPortal) startPortal();
-
-  if (!sdPhotos.empty() && millis() - slideAt > SLIDE_MS && shown == Screen::Main) {
-    slideAt = millis();
-    if (sdSlideNext()) dirty = true;
-  }
 
   pollScan();
   if (joining) checkJoin();
