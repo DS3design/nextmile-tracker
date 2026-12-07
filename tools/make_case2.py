@@ -88,6 +88,9 @@ def pocket_shape():
 
 
 def usb_notch():
+    """Cable channel through the left edge of the pocket layers only — the plug runs
+    parallel to the layers at board height, so it never intersects the front, bezel
+    or back plates and those faces stay clean."""
     return box(-1, BY + USB_Y - USB_W / 2, BX + 1, BY + USB_Y + USB_W / 2)
 
 
@@ -125,31 +128,30 @@ def parts():
     eng = [mc.trace(nm, dark, SIDE + 1, band_y - 1, 26, BOTTOM - 2),
            mc.text_path('NEXT MILE TRACKER 2.0', OUT_W / 2 + 14, band_y + 6.5, 4.8),
            mc.text_path('PACEGIVING 2026', OUT_W / 2 + 14, band_y + 13.0, 4.3)]
-    P.append(('1 FRONT', plate(window, [light_window(), usb_notch()]), eng))
+    P.append(('1 FRONT', plate(window, [light_window()]), eng))
 
     # 2 bezel: 4 mm lip presses on the glass border and keeps the screen seated;
     # niche passes through so the sensor sits flush behind the front window
     lip = 4.0
     glass = rrect(BX + lip, BY + lip, PCB_W - 2 * lip, PCB_H - 2 * lip, 2.0)
-    P.append(('2 BEZEL', plate(glass, [light_niche(), usb_notch(), *pcb_holes()]), []))
+    P.append(('2 BEZEL', plate(glass, [light_niche(), *pcb_holes()]), []))
 
-    # 3..9 pocket: the board itself plus plug overhang, USB notch, BOOT/RESET side slots,
-    # and the light-sensor niche below the board
+    # 3..9 pocket: the board itself plus plug overhang, USB cable channel,
+    # and the light-sensor niche merged into the cavity
     pcb = pocket_shape()
     for i in range(POCKETS):
         P.append((f'{3 + i} POCKET', plate(pcb, [usb_notch(), *pcb_holes()]), []))
 
-    # back: vents, light-sensor window, RESET/BOOT labels, DS3design logo.
+    # back: vents, DS3design logo.
     # No external wire holes: LED strip, light sensor, speaker and buzzer all
     # live inside the pocket. Board corner holes are only in the inner layers
     # so nothing but the 4 case bolts shows outside.
     vc = BX + PCB_W / 2
     vents = [rrect(vc - 30 + i * 12, BY + PCB_H / 2 - 11, 3, 22, 1.5) for i in range(6)]
-    eng = [mc.trace(ds3, opaque, OUT_W / 2 - 22, BY + PCB_H - 14, 44, 12),
-           mc.text_path('RESET / BOOT: PIN THROUGH RIGHT EDGE', OUT_W / 2, OUT_H - 4.5, 2.8, spacing=0.08)]
+    eng = [mc.trace(ds3, opaque, OUT_W / 2 - 22, BY + PCB_H - 14, 44, 12)]
     leds = [Point(BX + LED_X0 + i * 6, BY + LED_Y).buffer(1.5, 24) for i in range(2)]  # charge LEDs shine through
     buzz = [Point(BX + 118 + i * 5, BY + 97).buffer(1.5, 24) for i in range(4)]         # buzzer sound holes (flipped)
-    P.append((f'{3 + POCKETS} BACK', plate(None, [usb_notch(), *leds, *buzz, *vents]), eng))
+    P.append((f'{3 + POCKETS} BACK', plate(None, [*leds, *buzz, *vents]), eng))
 
     # stand feet for the deeper stack
     foot = Polygon([(0, 0), (52, 0), (52, 4), (42, 20), (16, 20), (0, 6)])

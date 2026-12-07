@@ -98,9 +98,6 @@ translate([0, 0, zz(ZF)])
       // light-sensor window — GY-2561 reads room light through this
       translate([BX + LIGHT_NX + 4, OUT_H - (LIGHT_NY + 4 + 5)])
         rrect2d(0, 0, LIGHT_NW - 8, 5, 2);
-      // USB notch passes through the front too
-      translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
-        square([BX + 2, USB_W]);
     }
 
 // 2 BEZEL: 4 mm lip on the glass border; sensor niche passes through it
@@ -112,8 +109,6 @@ translate([0, 0, zz(ZBE)])
         rrect2d(0, 0, PCB_W - 2 * lip, PCB_H - 2 * lip, 2.0);
       translate([BX + LIGHT_NX, OUT_H - (LIGHT_NY + LIGHT_NH)])
         square([LIGHT_NW, LIGHT_NH]);
-      translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
-        square([BX + 2, USB_W]);
       pcb_holes();
     }
 
@@ -131,10 +126,9 @@ vc = BX + PCB_W / 2;
 translate([0, 0, zz(ZB)])
   linear_extrude(T)
     plate2d() {
-      // USB notch passes through the back too; the microSD card is internal
-      // (installed at assembly) so there is no top slot anywhere
-      translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
-        square([BX + 2, USB_W]);
+      // no USB notch here: the cable runs parallel to the layers at board
+      // height, so it only crosses the pocket layers' edges — front, bezel
+      // and back faces stay clean
       // charge/power LED shine-through holes
       for (i = [0:1])
         translate([BX + LED_X0 + i * 6, OUT_H - (BY + LED_Y)])
