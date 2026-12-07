@@ -145,13 +145,12 @@ translate([0, 0, zz(ZB)])
 
 // ---- stand feet (x2) ----
 module foot() {
-  // original case wedge, opening for 8 sheets of 3 mm (24 mm + glue clearance)
-  FOOT_OPEN = 8 * T + 0.3;
-  difference() {
-    polygon([[0, 0], [46, 0], [46, 4], [36, 18], [14, 18], [0, 6]]);
-    translate([24, 7]) rotate([0, 0, -TILT])
-      translate([-FOOT_OPEN / 2, 0]) square([FOOT_OPEN, 30]);
-  }
+  // exact zigzag clamp foot from case_b.svg; jaw walls at 20 deg from vertical,
+  // clamp opening widened from 17 mm to 24.3 mm for 8 sheets of 3 mm basswood
+  W = 7.76;  // outward slide of the second jaw
+  polygon([[0, 2.54], [13.96, 0], [10.20, 10.34],
+           [26.17 + W, 16.15], [29.94 + W, 5.82],
+           [50.00 + W, 8.54], [52.00 + W, 20.54], [0, 20.54]]);
 }
 // feet installed: each is 4 laser-cut layers stacked and glued; the notch grips
 // the case's bottom edge (rotated upright so the slot spans the case thickness,

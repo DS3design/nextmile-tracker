@@ -153,14 +153,16 @@ def parts():
     buzz = [Point(BX + 118 + i * 5, BY + 97).buffer(1.5, 24) for i in range(4)]         # buzzer sound holes (flipped)
     P.append((f'{3 + POCKETS} BACK', plate(None, [*leds, *buzz, *vents]), eng))
 
-    # stand feet: the case's bottom edge drops into a notch tilted TILT degrees back;
-    # same wedge design as the original case, opening sized for 8 sheets of 3 mm
-    # basswood (24 mm + glue clearance)
-    FOOT_OPEN = 8 * T + 0.3
-    foot = Polygon([(0, 0), (46, 0), (46, 4), (36, 18), (14, 18), (0, 6)])
-    notch = translate(rotate(box(-FOOT_OPEN / 2, 0, FOOT_OPEN / 2, 30), -TILT, origin=(0, 0)), 24, 7)
-    foot = kerf(foot.difference(notch))
-    foot = Polygon([(x, 18 - y) for x, y in foot.exterior.coords])
+    # stand feet: exact zigzag clamp foot from case_b.svg (jaw walls sit at 20 deg
+    # from vertical, leaning the case TILT degrees back). The clamp opening is
+    # widened from its original 17 mm grip to 24.3 mm for 8 sheets of 3 mm
+    # basswood (24 mm + glue clearance) by sliding the second jaw 7.76 mm outward.
+    FOOT_WIDEN = 7.76
+    foot = Polygon([
+        (0, 2.54), (13.96, 0), (10.20, 10.34),
+        (26.17 + FOOT_WIDEN, 16.15), (29.94 + FOOT_WIDEN, 5.82),
+        (50.00 + FOOT_WIDEN, 8.54), (52.00 + FOOT_WIDEN, 20.54), (0, 20.54)])
+    foot = kerf(foot)
     P.append(('STAND FOOT x2', foot, []))
     P.append(('STAND FOOT x2', foot, []))
     return P
