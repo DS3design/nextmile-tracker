@@ -156,8 +156,8 @@ module foot() {
 // the case's bottom edge (rotated upright so the slot spans the case thickness,
 // leaning TILT degrees back). EXPLODE drops them away from the case.
 for (sx = [25, OUT_W - 25 - 12])
-  translate([sx, -14.72 - EXPLODE * 2, 39.16])
-    rotate([TILT, 0, 0]) rotate([0, 90, 0])
+  translate([sx, -1.91 - EXPLODE * 2, 37.27])
+    rotate([-TILT, 0, 0]) rotate([0, 90, 0])
       for (i = [0:3])
         translate([0, 0, i * T]) linear_extrude(T) foot();
 
