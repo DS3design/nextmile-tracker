@@ -156,9 +156,11 @@ def parts():
 
     # stand feet: exact zigzag clamp foot from case_b.svg (jaw walls sit at 20 deg
     # from vertical, leaning the case TILT degrees back). The clamp opening is
-    # widened from its original 17 mm grip to 24.3 mm for 8 sheets of 3 mm
-    # basswood (24 mm + glue clearance) by sliding the second jaw 7.76 mm outward.
-    FOOT_WIDEN = 7.76
+    # widened from its original 17 mm grip for sheets of 3 mm basswood by sliding
+    # the second jaw outward along x (perpendicular width gain = slide*cos(20deg)).
+    # Sized for a friction fit at the *measured* stack thickness — nominal 3 mm
+    # basswood measures ~2.8 mm, so 8 sheets clamp at 22.9 mm, 7 at 20.2 mm.
+    FOOT_WIDEN = 6.31  # 8 sheets: 17.0 + 6.31*cos(20deg) = 22.9 mm opening
     foot = foot_geom(FOOT_WIDEN)
     P.append(('STAND FOOT x2', foot, []))
     P.append(('STAND FOOT x2', foot, []))
@@ -184,9 +186,8 @@ def main():
     feet = [p for n, p, _ in P if n.startswith('STAND FOOT')]
     singles = [(n, [p], e) for n, p, e in P if not n.startswith('STAND FOOT')]
     singles.append(('STAND FEET x4', feet * 2, []))
-    # same foot clamped for 7 sheets of 3 mm (21 mm + glue clearance = 21.3 mm
-    # opening; the jaw slide of 4.57 mm widens the 17 mm grip by slide*cos(20deg))
-    singles.append(('STAND FEET 7-SHEET x4', [foot_geom(4.57)] * 4, []))
+    # same foot clamped for 7 sheets (20.2 mm opening)
+    singles.append(('STAND FEET 7-SHEET x4', [foot_geom(3.41)] * 4, []))
     os.makedirs(os.path.join(ROOT, 'case2', 'pieces'), exist_ok=True)
     for name, polys, eng in singles:
         slug = name.lower().replace(' ', '_').replace('/', '_')
