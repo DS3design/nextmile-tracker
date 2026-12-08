@@ -159,14 +159,18 @@ def parts():
     # widened from its original 17 mm grip to 24.3 mm for 8 sheets of 3 mm
     # basswood (24 mm + glue clearance) by sliding the second jaw 7.76 mm outward.
     FOOT_WIDEN = 7.76
-    foot = Polygon([
-        (0, 2.54), (13.96, 0), (10.20, 10.34),
-        (26.17 + FOOT_WIDEN, 16.15), (29.94 + FOOT_WIDEN, 5.82),
-        (50.00 + FOOT_WIDEN, 8.54), (52.00 + FOOT_WIDEN, 20.54), (0, 20.54)])
-    foot = kerf(foot)
+    foot = foot_geom(FOOT_WIDEN)
     P.append(('STAND FOOT x2', foot, []))
     P.append(('STAND FOOT x2', foot, []))
     return P
+
+
+def foot_geom(widen):
+    foot = Polygon([
+        (0, 2.54), (13.96, 0), (10.20, 10.34),
+        (26.17 + widen, 16.15), (29.94 + widen, 5.82),
+        (50.00 + widen, 8.54), (52.00 + widen, 20.54), (0, 20.54)])
+    return kerf(foot)
 
 
 def main():
@@ -180,6 +184,9 @@ def main():
     feet = [p for n, p, _ in P if n.startswith('STAND FOOT')]
     singles = [(n, [p], e) for n, p, e in P if not n.startswith('STAND FOOT')]
     singles.append(('STAND FEET x4', feet * 2, []))
+    # same foot clamped for 7 sheets of 3 mm (21 mm + glue clearance = 21.3 mm
+    # opening; the jaw slide of 4.57 mm widens the 17 mm grip by slide*cos(20deg))
+    singles.append(('STAND FEET 7-SHEET x4', [foot_geom(4.57)] * 4, []))
     os.makedirs(os.path.join(ROOT, 'case2', 'pieces'), exist_ok=True)
     for name, polys, eng in singles:
         slug = name.lower().replace(' ', '_').replace('/', '_')
