@@ -188,6 +188,7 @@ int jpegDrawRaw(JPEGDRAW* p) {
 extern "C" uint8_t* lgfx_rgb_scanout_fb();
 extern "C" void lgfx_rgb_flip_scanout(uint8_t* fb);
 extern "C" void lgfx_rgb_flip_scanout_direct(uint8_t* fb);
+extern "C" bool lgfx_rgb_present_overlay();
 extern "C" void lgfx_rgb_present();
 
 // Draws the JPEG centred on the screen.
@@ -628,10 +629,13 @@ void confetti() {
   const bool want = (shown == Screen::Main || shown == Screen::Together) && extras::celebrating() && blNow > 0;
   if (!want && !on) return;
   lcd.startWrite();
-  // Present is a full-frame buffer copy — only pay for it when pixels changed.
+  // Present copies the whole frame — only pay for it when pixels changed. During
+  // the celebration use the overlay present (no render-target swap, no second
+  // full-frame copy); if the previous frame hasn't hit the screen yet, drop this
+  // one instead of blocking the loop.
   const bool moved = want ? ui::confettiStep(lcd, millis()) : (ui::confettiClear(lcd), true);
   lcd.endWrite();
-  if (moved) lgfx_rgb_present();
+  if (moved) { if (want) lgfx_rgb_present_overlay(); else lgfx_rgb_present(); }
   on = want;
 }
 
@@ -1035,10 +1039,9 @@ void entryTap() {
   lcd.endWrite();
 }
 
-void otaProgress(int pct) {
-  char b[32];
-  snprintf(b, sizeof b, "Downloading... %d%%", pct);
-  ui::message(lcd, "Updating", b, "Keep the tracker plugged in.");
+void otaProgress(int) {
+  // Static screen for the whole download: per-percent redraws saturate the
+  // display pipeline and tear badly while flash writes stall scanout.
 }
 
 void maybeOta() {
@@ -1051,6 +1054,8 @@ void maybeOta() {
   otaChecked = true;
   otaLast = now;
   lcd.startWrite();
+  ui::message(lcd, "Updating", "Downloading update...", "Keep the tracker plugged in.");
+  lgfx_rgb_present();
   otaStatus = ota::check(otaProgress);  // restarts on success
   lcd.endWrite();
   dirty = true;
