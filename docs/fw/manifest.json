@@ -5,25 +5,25 @@
    "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_ili9341-v9.bin",
    "size": 1526896,
    "sha256": "86e7559710900657e917c2b1ce5c70ccf959242866c4329d4a4b949c30617c66",
-   "sig": "MEUCIDLNGG+XC9jUJ+lK+zkpUIv+n42/NK4gEaUeIlk/tV8wAiEAtlX8SdxtVe5n7TveTCbT4derb7UXh51LQcJ5T0js1nU="
+   "sig": "MEUCIF+zS+VWAdNjMY0Zzs6dyHjXIzzLOl1u6TPN508WbMEIAiEA534FMUhMS+iSPKTuFmJL77q7aVc3IkpoJ7a/YFTrSSI="
   },
   "cyd_ili9341_flip": {
    "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_ili9341_flip-v9.bin",
    "size": 1526896,
    "sha256": "bb186d95f77516575e70b2a09291f8ab7a73c91cb06471bdbc6e48fe0e364357",
-   "sig": "MEUCIBGwhZYCnQXveimefd9NLVMmaWqpeY+h4tAGfNUmR8cOAiEAyyUISv15S1Jc4NQScgQ9HDvrS7FboYA3Q/APWQXo4lA="
+   "sig": "MEUCIQC3S7MFBojnlEwlcxB+7nTvQ7Q0r4UKVU9WBi95OLC70wIgZ09uKBVaQsqIVt7yx8P812uU+bZUEvdme8cl65zt1N4="
   },
   "cyd_st7789": {
    "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_st7789-v9.bin",
    "size": 1526880,
    "sha256": "b8128c1bd25a0d7752cfca42a948206a7da23921ad2c3e80e8a685648ae4286b",
-   "sig": "MEYCIQCmMepHOKV5RuFcsYB3UPXye2ARzrnf3Ut0znynewgAYgIhAL0ZxTfhJQuJcpzQXhclN2q+3zX2YRZelFlEDcGi2xjC"
+   "sig": "MEUCIBwdroTLki2EApCgxPBFWndfXNuSOTWy6OjRggeqPi9HAiEA/RTWuZ/IysOMzsLft8t6YrV0Gt+iZIIb26qGV8DHB/c="
   },
   "crowpanel7": {
    "url": "https://ds3design.github.io/nextmile-tracker/fw/crowpanel7-v9.bin",
-   "size": 1732256,
-   "sha256": "195e97aafec0a8fddcaa2a84eff74137c41f2f4d8bbaee872feaaa036238c18b",
-   "sig": "MEUCIH9TwDd94nAGOADi816/t3vzGItPpLH3quzD8WXPl0P1AiEAgXVzbHfqL/Ou9L+gSKxmJEotRwJQMx9sO/cQ05IzimE="
+   "size": 1731568,
+   "sha256": "42d32dc2e09f0f70278732b5eac7f28709f25e2adb8d491ab75195055627ffd9",
+   "sig": "MEUCIFc9ujRAFwiQadtYZ/gEl37YIqY6G3+qQCvTPWhxyZxRAiEA05qJRL0eVuCakwv3G/QGfofz0kS4Xb36LfOyYk/nntI="
   }
  }
 }

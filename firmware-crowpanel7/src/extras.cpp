@@ -107,7 +107,9 @@ void ledLoop() {
   uint32_t now = millis();
   if (now - lastLed < 20) return;
   lastLed = now;
-  if (now < 10000) return ledWrite(0xFF0000, 1.0f);  // boot self-test: solid red for 10 s so wiring faults are obvious
+  static uint32_t boot0 = 0;  // intro/splash run before the first ledLoop call — measure the window from here, not power-on
+  if (!boot0) boot0 = now;
+  if (now - boot0 < 10000) return ledWrite(0xFF0000, 1.0f);  // boot self-test: solid red for 10 s so wiring faults are obvious
   const uint8_t mode = app::cfg.led;  // 0 off, 1 glow after new miles, 2 always on
   if (milestoneOn && now - milestoneAt > MILESTONE_MS) milestoneOn = false;
   if (newRunOn && now - newRunAt > extras::NEWRUN_MS) newRunOn = false;
