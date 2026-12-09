@@ -79,7 +79,7 @@ void night(lgfx::LovyanGFX& g, const UiData* r, int n, const char* hhmm, const c
 // A photo (800x480 RGB565) drawn faintly behind the miles screens; nullptr for none.
 void setBackdrop(const uint16_t* rgb565);
 // A few confetti flakes drifting down over the main screen; each flake saves and restores what's under it.
-void confettiStep(lgfx::LovyanGFX& g, uint32_t ms);
+bool confettiStep(lgfx::LovyanGFX& g, uint32_t ms);  // false if nothing moved (skip the frame present)
 void confettiClear(lgfx::LovyanGFX& g);  // put back what the flakes covered
 void confettiReset();                    // the screen was redrawn: forget the flakes
 // WiFi setup on the touchscreen: a list of nearby WiFi, then an on-screen keyboard for the password.

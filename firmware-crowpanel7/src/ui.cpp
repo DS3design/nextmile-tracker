@@ -1004,7 +1004,7 @@ void confettiClear(lgfx::LovyanGFX& g) {
   }
 }
 
-void confettiStep(lgfx::LovyanGFX& g, uint32_t ms) {
+bool confettiStep(lgfx::LovyanGFX& g, uint32_t ms) {
   const int W = g.width(), H = g.height();
   if (!flakesInit) {
     srand(ms);
@@ -1013,7 +1013,7 @@ void confettiStep(lgfx::LovyanGFX& g, uint32_t ms) {
     flakesAt = ms;
   }
   float dt = (ms - flakesAt) / 1000.0f;
-  if (dt < 0.04f) return;
+  if (dt < 0.04f) return false;
   if (dt > 0.5f) dt = 0.5f;
   flakesAt = ms;
   int nx[FLAKES], ny[FLAKES], nw[FLAKES], nh[FLAKES];
@@ -1031,7 +1031,7 @@ void confettiStep(lgfx::LovyanGFX& g, uint32_t ms) {
     if (!show) nw[i] = 0;
     if (show != f.drawn || (show && (nx[i] != f.dx || ny[i] != f.dy || nw[i] != f.w || nh[i] != f.h))) moved = true;
   }
-  if (!moved) return;
+  if (!moved) return false;
   confettiClear(g);
   const uint32_t acc = accent();
   for (int i = 0; i < FLAKES; i++) {
@@ -1042,6 +1042,7 @@ void confettiStep(lgfx::LovyanGFX& g, uint32_t ms) {
     g.fillRect(f.dx, f.dy, f.w, f.h, c(g, f.rgb ? f.rgb : acc));
     f.drawn = true;
   }
+  return true;
 }
 
 }  // namespace ui
