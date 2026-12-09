@@ -973,6 +973,7 @@ void settingsTap() {
   if (h < 0) return;
   const int row = h / 2;
   const ui::RowKind k = setRows[row].kind;
+  if (k == ui::ROW_LINE || k == ui::ROW_TITLE) return;  // inert labels — no control to tap
   int dir = 0;
   if (k == ui::ROW_STEP || k == ui::ROW_CHOICE) dir = h % 2 ? 1 : -1;
   else if (k == ui::ROW_TOGGLE) dir = 1;
