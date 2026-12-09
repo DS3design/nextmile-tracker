@@ -16,7 +16,8 @@ namespace {
 // CrowPanel 7": TSL2561 light sensor in the Grove I2C socket, a short 5V addressable LED strip on board::ledPin().
 // The reading is "darkness" so the thresholds read like the CYD's LDR: higher = darker.
 const uint32_t FIREWORKS_MS = 2UL * 60 * 1000;  // new miles open with fireworks, then the chosen effect
-int stripLeds() { return constrain((int)app::cfg.ledCount, 1, ledfx::MAX_LEDS); }
+// Fixed strip: 6 LEDs, not user-configurable.
+int stripLeds() { return 6; }
 float stripMax() { return min(0.35f, 3.5f / stripLeds()); }  // about 10 LEDs at 35%: well inside USB power
 // Calibrated on the CrowPanel 7" with the GY-2561 at 16x gain: lit room reads
 // ldr ~53 (ch0 ~6000), hand-covered ~720 (ch0 ~13), pitch dark 1000 (ch0 0).
