@@ -683,10 +683,10 @@ void confetti() {
   const bool want = (shown == Screen::Main || shown == Screen::Together) && extras::celebrating() && blNow > 0;
   if (!want && !on) return;
   lcd.startWrite();
-  if (want) ui::confettiStep(lcd, millis());
-  else ui::confettiClear(lcd);
+  // Present is a full-frame buffer copy — only pay for it when pixels changed.
+  const bool moved = want ? ui::confettiStep(lcd, millis()) : (ui::confettiClear(lcd), true);
   lcd.endWrite();
-  lgfx_rgb_present();  // overlay edits land in the back buffer; show them
+  if (moved) lgfx_rgb_present();
   on = want;
 }
 
