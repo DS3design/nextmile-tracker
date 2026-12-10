@@ -22,7 +22,7 @@ float stripMax() { return min(0.35f, 3.5f / stripLeds()); }  // about 10 LEDs at
 // Calibrated on the CrowPanel 7" with the GY-2561 at 16x gain: lit room reads
 // ldr ~53 (ch0 ~6000), hand-covered ~720 (ch0 ~13), pitch dark 1000 (ch0 0).
 const int DIM_ON = 350, DIM_OFF = 200, DARK_ON = 850, DARK_OFF = 700;
-Adafruit_NeoPixel strip(10, -1, NEO_GRB + NEO_KHZ800);
+Adafruit_NeoPixel strip(10, -1, NEO_GRB + NEO_KHZ400);  // strip is WS2811: its bit timing matches KHZ400; KHZ800 corrupts the data
 uint8_t tslAddr = 0;
 const uint32_t DARK_OFF_AFTER_MS = 2UL * 60 * 1000, WAKE_MS = 30UL * 1000;
 const uint32_t WX_EVERY_MS = 30UL * 60 * 1000, WX_RETRY_MS = 10UL * 60 * 1000;
