@@ -1,29 +1,29 @@
 {
- "version": 12,
+ "version": 13,
  "builds": {
   "cyd_ili9341": {
-   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_ili9341-v12.bin",
+   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_ili9341-v13.bin",
    "size": 1526896,
-   "sha256": "356aecb32231d465f9a945bc042234f12b6f4bfa7a7d4eddc3954bd95dc9ea19",
-   "sig": "MEQCIHCwW2Jh27o8fN707M+tdK0DNZ/sXtjP/RqLoojyZC0QAiBsWMDu5YVkpfntSG265j2JZMsQ9hvpBteXqsvdQ5mMSA=="
+   "sha256": "b53f57c4de92aa9494b33720c4effd07920440ada507c2463a62751705ba371e",
+   "sig": "MEYCIQCdBQEL39PDtLYGR1DXXXXcoooPkc1LXy6bO9DVHGeWMgIhAO1YH7cByiwrjy8ZitBr9jHCpPYIWhkwNeUdW8hT76n7"
   },
   "cyd_ili9341_flip": {
-   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_ili9341_flip-v12.bin",
+   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_ili9341_flip-v13.bin",
    "size": 1526896,
-   "sha256": "e7e1ec81bac8a4f2465f8d32d9c0e28fdef938cd782289686ff62135d58f7eee",
-   "sig": "MEUCIAijtldLDrxtztJ+p+I25iMzYkD/2IDd9SYaWE51DamKAiEAyXsYRG8PjOrv2g8aZN60eSHt4/bU7TMD0aNgzu72zfc="
+   "sha256": "9c769b5d6a41ca42e7b109452a7a09719d5ff615c6c2c3b76eaf92e8324554a9",
+   "sig": "MEYCIQCVM/ptQEHqgZ7nRPlL0W97lnLl+DkNr81YGVDjQccC8gIhAOJ8N++J1Qgt7gJhn2oPEmlc4JsFRkXMOC1KjK7JrQnB"
   },
   "cyd_st7789": {
-   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_st7789-v12.bin",
+   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_st7789-v13.bin",
    "size": 1526880,
-   "sha256": "79f092b65f316404d55118080a8c6abbf94b81ce0b66dbe7f54e89e7bfac69a2",
-   "sig": "MEQCIH77CucdnrgwBxK+H62FRQj9zrFPUiK4YNn+MPiJlG9jAiAccMDadje/asXHyXZoXoXZ/d0CU6zu02RgzeO5Zp2oXQ=="
+   "sha256": "8580298c68082591a3122a96c49efcbef4cf62bf83316db332b196be3abe4a73",
+   "sig": "MEUCIAM76grJLq23Cq3/ocwNnpni6HMegTDWuCqLPxhqQq/wAiEA5RsR64mkorqauB8v0gjxNl8Q/varxv+qM8VwRWHFDmA="
   },
   "crowpanel7": {
-   "url": "https://ds3design.github.io/nextmile-tracker/fw/crowpanel7-v12.bin",
+   "url": "https://ds3design.github.io/nextmile-tracker/fw/crowpanel7-v13.bin",
    "size": 1731568,
-   "sha256": "b423689c4d2591229b46b154f9300a38858f49ccde279262e14184c155f7a916",
-   "sig": "MEQCIA9kilcQQJfaOfeiaDsKZCBx9aV3ZeUWxO3dMMcpEUfHAiBRdVKCbn6UkyRpPNfiWd0soUKe3zI7TRX9Y7f2FhopBQ=="
+   "sha256": "8beef6ae4e3f4573d537b5828aee9ed09fd96c49953079f5a8edbda04dec8668",
+   "sig": "MEYCIQCwOsM24Sg5HKgwKBctbMmpHVqLLQ3XRP4F27723qaOqgIhAPdoOjBKgANnmZPDjooWoei4v7TfttuZJUmcVY7rvOEk"
   }
  }
 }
