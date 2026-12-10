@@ -50,13 +50,27 @@ float& lonOf(int r) { return r ? app::cfg.lon2 : app::cfg.lon; }
 
 ledfx::Px px[ledfx::MAX_LEDS];
 
+float ditherErr[ledfx::MAX_LEDS][3];
+
 void show() {
   if (board::ledPin() < 0) return;
   const int n = stripLeds();
   if (strip.numPixels() != n) strip.updateLength(n);
   const float k = 255 * stripMax();
-  auto ch = [&](float v) { return (uint8_t)(powf(v < 0 ? 0 : v > 1 ? 1 : v, 2.2f) * k + 0.5f); };  // gamma: mid values stay dim
-  for (int i = 0; i < n; i++) strip.setPixelColor(i, ch(px[i].r), ch(px[i].g), ch(px[i].b));
+  // Temporal dithering: at the ~35% power cap only ~89 output levels exist, so
+  // plain 8-bit quantization turns slow fades into visible stepping. Carrying
+  // the rounding error forward per channel spreads it into high-frequency
+  // toggling the eye averages out.
+  auto ch = [&](float v, float& err) {
+    float t = powf(v < 0 ? 0 : v > 1 ? 1 : v, 2.2f) * k + err;
+    if (t < 0) t = 0;
+    uint8_t out = (uint8_t)(t + 0.5f);
+    err = t - out;
+    if (err > 1) err = 1; else if (err < -1) err = -1;  // keep it bounded at long zero runs
+    return out;
+  };
+  for (int i = 0; i < n; i++)
+    strip.setPixelColor(i, ch(px[i].r, ditherErr[i][0]), ch(px[i].g, ditherErr[i][1]), ch(px[i].b, ditherErr[i][2]));
   strip.show();
 }
 
