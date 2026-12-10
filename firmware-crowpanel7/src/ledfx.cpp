@@ -81,7 +81,7 @@ void fireworks(Px* out, int n, double t, bool busy) {
   const uint32_t kNow = (uint32_t)floor(t / interval);
   for (int64_t k = (int64_t)kNow - 3; k <= (int64_t)kNow; k++) {   // only recent launches can still shine
     if (k < 0) continue;
-    const float t0 = (float)(k * interval + hashf((uint32_t)k * 3 + 1) * interval * 0.5);
+    const double t0 = k * interval + hashf((uint32_t)k * 3 + 1) * interval * 0.5;  // double until the difference: float rounds launch times at long uptime
     const float age = (float)(t - t0);
     if (age < 0) continue;
     const float burstAt = n * (0.45f + 0.45f * hashf((uint32_t)k * 5 + 2));
