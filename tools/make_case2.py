@@ -9,6 +9,7 @@ Unlike the original's floating pocket, this board is one rigid assembly bolted a
 corner holes; the case adds a bolted frame around it and an open cable channel at the top.
 """
 import os
+import math
 from shapely.geometry import box, Point, Polygon
 from shapely.affinity import rotate, translate
 import make_case as mc  # reuse rrect/kerf/path_of/text_path/trace/write/pack/centered
@@ -35,21 +36,21 @@ BOOT_Y, RST_Y = 52.0, 41.0              # BOOT/RESET buttons on the right edge a
 MIC_Y = 22.0                            # microphone on the right edge after the flip (±4mm slot)
 TF_X, TF_W = 154.0, 18.0                # microSD slot on the top edge after the flip (measured 154-172mm from the left)
 LED_X0, LED_Y = 85.0, 14.0              # charge/power LEDs beside the BAT connector after the flip
-# GY-2561 niche: below the PCB in the bottom band (clear of the connector
-# overhang zone), facing forward through a window in the front plate.
-LIGHT_NX, LIGHT_NY = 34.0, 117.0        # niche corner — right of the engraved logo, left of the plug overhang zone
-LIGHT_NW, LIGHT_NH = 22.0, 13.0         # niche size (module ~15x21mm, wires drop into the cavity)
+# GY-2561 niche: merged into the pocket cavity in the bottom band (clear of the
+# connector overhang zone), facing forward through a window in the front plate.
+LIGHT_NX, LIGHT_NY = 30.0, 112.0        # niche corner — right of the engraved logo, left of the plug overhang zone, overlapping the board cavity 3mm so sensor wires route inside
+LIGHT_NW, LIGHT_NH = 22.0, 10.0         # niche size (module ~15x21mm, wires drop into the cavity)
 HOLE_INSET, HOLE_D = 5.0, 3.3           # PCB corner mounting holes, M3 clearance
 
 # ---- case ----
-SIDE, TOP, BOTTOM = 8.0, 8.0, 16.0
+SIDE, TOP, BOTTOM = 8.0, 8.0, 18.0
 R = 4.0
 CLEAR = 0.8
 BOLT_D, BOLT_INSET = 3.3, 5.0
 OUT_W, OUT_H = SIDE + PCB_W + SIDE, TOP + PCB_H + BOTTOM
 BX, BY = SIDE, TOP
-TILT = 15
-POCKETS = 7                              # 21 mm behind the board for plugs + wire bend radius
+TILT = 20
+POCKETS = 5                              # 15 mm behind the board — Don built the case at 8 layers total
 STACK = T * (3 + POCKETS) + 0.3          # front + bezel + pockets + back
 
 
@@ -78,30 +79,35 @@ def plate(inner=None, extra=()):
 
 
 def pocket_shape():
-    """Board outline plus downward overhang room for the bottom-edge plugs."""
+    """Board outline plus downward overhang room for the bottom-edge plugs and the
+    light-sensor niche — one connected cavity so no layer breaks into floating pieces.
+    The niche overlaps the board cavity by 3 mm so the sensor's wires route inside."""
     pcb = box(BX - CLEAR, BY - CLEAR, BX + PCB_W + CLEAR, BY + PCB_H + CLEAR)
     over = box(BX + CONN_X0, BY + PCB_H, BX + CONN_X1, BY + PCB_H + CONN_UP)
-    return pcb.union(over)
+    niche = box(BX + LIGHT_NX, LIGHT_NY, BX + LIGHT_NX + LIGHT_NW, LIGHT_NY + LIGHT_NH)
+    return pcb.union(over).union(niche)
 
 
 def usb_notch():
+    """Cable channel through the left edge of the pocket layers only — the plug runs
+    parallel to the layers at board height, so it never intersects the front, bezel
+    or back plates and those faces stay clean."""
     return box(-1, BY + USB_Y - USB_W / 2, BX + 1, BY + USB_Y + USB_W / 2)
 
 
-def edge_slots():
-    """Right-edge notches in the pocket layers: pin access for BOOT/RESET and sound in for the mic."""
-    return [box(BX + PCB_W - 6, BY + RST_Y - 5, OUT_W + 1, BY + RST_Y + 5),
-            box(BX + PCB_W - 6, BY + BOOT_Y - 5, OUT_W + 1, BY + BOOT_Y + 5),
-            box(BX + PCB_W - 6, BY + MIC_Y - 4, OUT_W + 1, BY + MIC_Y + 4)]
+# No pinholes for BOOT/RESET or the mic: holes enclosed in the side wall can't reach
+# the buttons (they sit on the board, not under the wall) and offer no sound path,
+# and opening them to the edge would re-split every pocket layer into floating pieces.
+# Flashing/erasing uses USB auto-reset, and no firmware feature uses the mic.
 
 
-def tf_slot():
-    """microSD access through the top edge of the pocket layers (clear of the feet)."""
-    return box(BX + TF_X, -1, BX + TF_X + TF_W, BY + 4)
+# No external microSD access: any edge opening cuts a pocket ring once, and two cuts
+# (USB + SD) would split every pocket layer into two floating pieces. The card is
+# installed during assembly and preloaded; personal photos upload over WiFi instead.
 
 
 def light_niche():
-    """Sensor pocket behind the front-plate window — sits below the PCB, no collision with the glass."""
+    """Sensor cavity behind the front-plate window — same footprint the pocket union carries."""
     return box(BX + LIGHT_NX, LIGHT_NY, BX + LIGHT_NX + LIGHT_NW, LIGHT_NY + LIGHT_NH)
 
 
@@ -120,7 +126,7 @@ def parts():
     # 1 front: screen window; logo + text engraved in the bottom band
     window = rrect(BX + VIEW_X, BY + VIEW_Y, VIEW_W, VIEW_H, 1.5)
     band_y = BY + PCB_H + 2
-    eng = [mc.trace(nm, dark, SIDE + 2, band_y - 1, 30, BOTTOM - 2),
+    eng = [mc.trace(nm, dark, SIDE + 1, band_y - 1, 26, BOTTOM - 2),
            mc.text_path('NEXT MILE TRACKER 2.0', OUT_W / 2 + 14, band_y + 6.5, 4.8),
            mc.text_path('PACEGIVING 2026', OUT_W / 2 + 14, band_y + 13.0, 4.3)]
     P.append(('1 FRONT', plate(window, [light_window()]), eng))
@@ -131,32 +137,42 @@ def parts():
     glass = rrect(BX + lip, BY + lip, PCB_W - 2 * lip, PCB_H - 2 * lip, 2.0)
     P.append(('2 BEZEL', plate(glass, [light_niche(), *pcb_holes()]), []))
 
-    # 3..9 pocket: the board itself plus plug overhang, USB notch, BOOT/RESET side slots,
-    # and the light-sensor niche below the board
+    # 3..9 pocket: the board itself plus plug overhang, USB cable channel,
+    # and the light-sensor niche merged into the cavity
     pcb = pocket_shape()
     for i in range(POCKETS):
-        P.append((f'{3 + i} POCKET', plate(pcb, [usb_notch(), tf_slot(), light_niche(), *edge_slots(), *pcb_holes()]), []))
+        P.append((f'{3 + i} POCKET', plate(pcb, [usb_notch(), *pcb_holes()]), []))
 
-    # back: vents, light-sensor window, RESET/BOOT labels, DS3design logo.
+    # back: vents, DS3design logo.
     # No external wire holes: LED strip, light sensor, speaker and buzzer all
     # live inside the pocket. Board corner holes are only in the inner layers
     # so nothing but the 4 case bolts shows outside.
     vc = BX + PCB_W / 2
     vents = [rrect(vc - 30 + i * 12, BY + PCB_H / 2 - 11, 3, 22, 1.5) for i in range(6)]
-    eng = [mc.trace(ds3, opaque, OUT_W / 2 - 22, BY + PCB_H - 14, 44, 12),
-           mc.text_path('RESET / BOOT: PIN THROUGH RIGHT EDGE', OUT_W / 2, OUT_H - 4.5, 2.8, spacing=0.08)]
+    eng = [mc.trace(ds3, opaque, OUT_W / 2 - 22, BY + PCB_H - 14, 44, 12)]
     leds = [Point(BX + LED_X0 + i * 6, BY + LED_Y).buffer(1.5, 24) for i in range(2)]  # charge LEDs shine through
     buzz = [Point(BX + 118 + i * 5, BY + 97).buffer(1.5, 24) for i in range(4)]         # buzzer sound holes (flipped)
-    P.append((f'{3 + POCKETS} BACK', plate(None, [usb_notch(), tf_slot(), *leds, *buzz, *vents]), eng))
+    P.append((f'{3 + POCKETS} BACK', plate(None, [*leds, *buzz, *vents]), eng))
 
-    # stand feet for the deeper stack
-    foot = Polygon([(0, 0), (52, 0), (52, 4), (42, 20), (16, 20), (0, 6)])
-    notch = translate(rotate(box(-STACK / 2, 0, STACK / 2, 34), -TILT, origin=(0, 0)), 27, 8)
-    foot = kerf(foot.difference(notch))
-    foot = Polygon([(x, 20 - y) for x, y in foot.exterior.coords])
+    # stand feet: exact zigzag clamp foot from case_b.svg (jaw walls sit at 20 deg
+    # from vertical, leaning the case TILT degrees back). The clamp opening is
+    # widened from its original 17 mm grip for sheets of 3 mm basswood by sliding
+    # the second jaw outward along x (perpendicular width gain = slide*cos(20deg)).
+    # Sized for a friction fit at the *measured* stack thickness — nominal 3 mm
+    # basswood measures ~2.8 mm, so 8 sheets clamp at 22.9 mm, 7 at 20.2 mm.
+    FOOT_WIDEN = 6.31  # 8 sheets: 17.0 + 6.31*cos(20deg) = 22.9 mm opening
+    foot = foot_geom(FOOT_WIDEN)
     P.append(('STAND FOOT x2', foot, []))
     P.append(('STAND FOOT x2', foot, []))
     return P
+
+
+def foot_geom(widen):
+    foot = Polygon([
+        (0, 2.54), (13.96, 0), (10.20, 10.34),
+        (26.17 + widen, 16.15), (29.94 + widen, 5.82),
+        (50.00 + widen, 8.54), (52.00 + widen, 20.54), (0, 20.54)])
+    return kerf(foot)
 
 
 def main():
@@ -170,10 +186,24 @@ def main():
     feet = [p for n, p, _ in P if n.startswith('STAND FOOT')]
     singles = [(n, [p], e) for n, p, e in P if not n.startswith('STAND FOOT')]
     singles.append(('STAND FEET x4', feet * 2, []))
+    # same foot clamped for 7 sheets (20.2 mm opening)
+    singles.append(('STAND FEET 7-SHEET x4', [foot_geom(3.41)] * 4, []))
     os.makedirs(os.path.join(ROOT, 'case2', 'pieces'), exist_ok=True)
     for name, polys, eng in singles:
         slug = name.lower().replace(' ', '_').replace('/', '_')
-        mc.write(mc.centered(name, polys, eng), os.path.join(ROOT, 'case2', 'pieces', f'{slug}.svg'), mc.BED)
+        if len(polys) > 1:  # lay duplicates out in a grid; a single row overflows the bed
+            cols = math.ceil(math.sqrt(len(polys)))
+            gap = 3.0
+            pw = polys[0].bounds[2] - polys[0].bounds[0]
+            ph = polys[0].bounds[3] - polys[0].bounds[1]
+            rows = math.ceil(len(polys) / cols)
+            ox, oy = (mc.BED - cols * pw - (cols - 1) * gap) / 2, (mc.BED - rows * ph - (rows - 1) * gap) / 2
+            lay = [(name, p, eng,
+                    ox + (i % cols) * (pw + gap) - p.bounds[0],
+                    oy + (i // cols) * (ph + gap) - p.bounds[1]) for i, p in enumerate(polys)]
+        else:
+            lay = mc.centered(name, polys, eng)
+        mc.write(lay, os.path.join(ROOT, 'case2', 'pieces', f'{slug}.svg'), mc.BED)
     print('wrote', len(singles), 'single-piece files in case2/pieces')
     print(f'case {OUT_W:.0f} x {OUT_H:.0f} x {T * (3 + POCKETS):.0f} mm, {3 + POCKETS} layers')
 

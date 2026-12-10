@@ -18,22 +18,23 @@ CONN_X0 = 62.0; CONN_X1 = 128.0; CONN_UP = 7.0;
 BOOT_Y = 52.0; RST_Y = 41.0; MIC_Y = 22.0;
 TF_X = 154.0; TF_W = 18.0;
 LED_X0 = 85.0; LED_Y = 14.0;
-// GY-2561 niche below the PCB in the bottom band, facing forward through a
-// window in the front plate (right of the engraved logo, left of plug overhang)
-LIGHT_NX = 34.0; LIGHT_NY = 117.0; LIGHT_NW = 22.0; LIGHT_NH = 13.0;
+// GY-2561 niche merged into the pocket cavity in the bottom band, facing forward
+// through a window in the front plate (right of the engraved logo, left of the
+// plug overhang zone); it overlaps the board cavity 3 mm so sensor wires route inside
+LIGHT_NX = 30.0; LIGHT_NY = 112.0; LIGHT_NW = 22.0; LIGHT_NH = 10.0;
 HOLE_INSET = 5.0; HOLE_D = 3.3;
 
 // ---- case ----
-SIDE = 8.0; TOP = 8.0; BOTTOM = 16.0;
+SIDE = 8.0; TOP = 8.0; BOTTOM = 18.0;
 R = 4.0;
 CLEAR = 0.8;
 BOLT_D = 3.3; BOLT_INSET = 5.0;
 OUT_W = SIDE + PCB_W + SIDE;        // 196
-OUT_H = TOP + PCB_H + BOTTOM;       // 131
+OUT_H = TOP + PCB_H + BOTTOM;       // 133
 BX = SIDE; BY = TOP;
-TILT = 15;
-POCKETS = 7;
-NLAYERS = 3 + POCKETS;              // front, bezel, 7 pockets, back
+TILT = 20;
+POCKETS = 5;
+NLAYERS = 3 + POCKETS;              // front, bezel, 5 pockets, back
 STACK = T * NLAYERS + 0.3;
 
 module rrect2d(x, y, w, h, r) {
@@ -61,27 +62,23 @@ module plate2d() {
   }
 }
 
-// shared pocket-layer cut set: cavity, USB notch, TF top slot, BOOT/RESET/MIC side slots
+// shared pocket-layer cut set: cavity (board + plug overhang + sensor niche) and
+// the USB notch. Exactly ONE edge opening (USB) per layer —
+// every extra edge opening cuts the frame ring again and leaves floating pieces.
 module pocket_cuts() {
-  // cavity: board + plug overhang below the bottom edge
+  // cavity: board + plug overhang below the bottom edge + sensor niche
   translate([BX - CLEAR, OUT_H - (BY + PCB_H + CLEAR)])
     square([PCB_W + 2 * CLEAR, PCB_H + 2 * CLEAR]);
   translate([BX + CONN_X0, OUT_H - (BY + PCB_H + CONN_UP)])
     square([CONN_X1 - CONN_X0, CONN_UP]);
-  // USB notch on the left edge
-  translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
-    square([BX + 2, USB_W]);
-  // microSD access through the top edge (clear of the feet)
-  translate([BX + TF_X, OUT_H - (BY + 4)]) square([TF_W, BY + 5]);
-  // light-sensor niche below the board
   translate([BX + LIGHT_NX, OUT_H - (LIGHT_NY + LIGHT_NH)])
     square([LIGHT_NW, LIGHT_NH]);
-  // BOOT/RESET pinholes + mic sound slot through the right edge
-  for (y = [RST_Y, BOOT_Y])
-    translate([BX + PCB_W - 6, OUT_H - (BY + y + 5)])
-      square([OUT_W - (BX + PCB_W - 6) + 1, 10]);
-  translate([BX + PCB_W - 6, OUT_H - (BY + MIC_Y + 4)])
-    square([OUT_W - (BX + PCB_W - 6) + 1, 8]);
+  // USB notch on the left edge — the only edge opening
+  translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
+    square([BX + 2, USB_W]);
+  // No BOOT/RESET pinholes or mic hole: enclosed wall holes can't reach the
+  // buttons (they sit on the board, not under the wall), and opening them to the
+  // edge would re-split every pocket layer into floating pieces
   pcb_holes();
 }
 
@@ -129,10 +126,9 @@ vc = BX + PCB_W / 2;
 translate([0, 0, zz(ZB)])
   linear_extrude(T)
     plate2d() {
-      // USB notch + TF slot pass through the back too
-      translate([-1, OUT_H - (BY + USB_Y + USB_W / 2)])
-        square([BX + 2, USB_W]);
-      translate([BX + TF_X, OUT_H - (BY + 4)]) square([TF_W, BY + 5]);
+      // no USB notch here: the cable runs parallel to the layers at board
+      // height, so it only crosses the pocket layers' edges — front, bezel
+      // and back faces stay clean
       // charge/power LED shine-through holes
       for (i = [0:1])
         translate([BX + LED_X0 + i * 6, OUT_H - (BY + LED_Y)])
@@ -149,18 +145,19 @@ translate([0, 0, zz(ZB)])
 
 // ---- stand feet (x2) ----
 module foot() {
-  difference() {
-    polygon([[0, 0], [52, 0], [52, 4], [42, 20], [16, 20], [0, 6]]);
-    translate([27, 8]) rotate([0, 0, -TILT])
-      translate([-STACK / 2, 0]) square([STACK, 34]);
-  }
+  // exact zigzag clamp foot from case_b.svg; jaw walls at 20 deg from vertical,
+  // clamp opening widened from 17 mm to 24.3 mm for 8 sheets of 3 mm basswood
+  W = 7.76;  // outward slide of the second jaw
+  polygon([[0, 2.54], [13.96, 0], [10.20, 10.34],
+           [26.17 + W, 16.15], [29.94 + W, 5.82],
+           [50.00 + W, 8.54], [52.00 + W, 20.54], [0, 20.54]]);
 }
 // feet installed: each is 4 laser-cut layers stacked and glued; the notch grips
 // the case's bottom edge (rotated upright so the slot spans the case thickness,
 // leaning TILT degrees back). EXPLODE drops them away from the case.
 for (sx = [25, OUT_W - 25 - 12])
-  translate([sx, -14.72 - EXPLODE * 2, 39.16])
-    rotate([15, 0, 0]) rotate([0, 90, 0])
+  translate([sx, -1.91 - EXPLODE * 2, 37.27])
+    rotate([-TILT, 0, 0]) rotate([0, 90, 0])
       for (i = [0:3])
         translate([0, 0, i * T]) linear_extrude(T) foot();
 
