@@ -1,29 +1,29 @@
 {
- "version": 14,
+ "version": 15,
  "builds": {
   "cyd_ili9341": {
-   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_ili9341-v14.bin",
+   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_ili9341-v15.bin",
    "size": 1526896,
-   "sha256": "f0e55df1b2c39f033f44218020da3afbef85cef469a032366937821695492654",
-   "sig": "MEUCIQClVlvRJ/0OhqwaZkoNgp5Ay9pvZKAnpVlmgu5gT7iy+QIgVzUELo6i2WifyKcKs1G8Dbsd2jmEiZo1wCu7VaiRfE4="
+   "sha256": "bf7ef3039ee82a158a9afb2b2a1f7a9e5dea2c126989c9a2c4958246b70caf11",
+   "sig": "MEUCIDs1+TwvtCdixGyhGT31Ik1KM6CsAHK+KEMQPluJKXxzAiEAnyEjadQvCux3953crtdH+ZehUIjhsVVlWvqlMxW16lM="
   },
   "cyd_ili9341_flip": {
-   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_ili9341_flip-v14.bin",
+   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_ili9341_flip-v15.bin",
    "size": 1526896,
-   "sha256": "65645bc63078f4d6d5217f8762152551c86e69051578bf8e75e656ef2645c076",
-   "sig": "MEQCIGijrshlHaZaHyFeFWQ4y46SvX45oeQGQhnZ+9UU+z3GAiAhYl7LZxC52TrtL9ydf0UzgepvY9Qzlfqe8NIx+EOB3A=="
+   "sha256": "a7f31a086db59c8b186ccf690e1d6f7015e7da5593d18fdd463a617611bde945",
+   "sig": "MEUCIQDg94dwlGUbCDuJYiNz9y2qYamKsL1R8AO4+6pgcPhelwIgc3Hd+Ddiyd2+zDzCeP/QvmFdzkgHzDmekDPjIKXp+H0="
   },
   "cyd_st7789": {
-   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_st7789-v14.bin",
+   "url": "https://ds3design.github.io/nextmile-tracker/fw/cyd_st7789-v15.bin",
    "size": 1526880,
-   "sha256": "65f97f86f5514a5ddf16e19d00623d34e1fb97da45ca61000dc83868d9a7d976",
-   "sig": "MEUCIQCm5FkoGYy5dcaf+Uqwg/bQRgJgTNEojsKP24Lu9GJ5DAIgKreZVbZBgDXsv6dVdsTsHOhiwxUApDxAWceKpllxlTE="
+   "sha256": "96e1a6312cee89e2195809abb9bd0a4b18650f9c7ce30040c836eb707ebec854",
+   "sig": "MEYCIQC5IW1G1Ug7P2VnNr1HEsNozOZQsBtP5/DU5ZQy5uCYUAIhANbZqp4Jt5KJ06VKtJ3uEaYG2UhJr9Q7MLJjmqAanscV"
   },
   "crowpanel7": {
-   "url": "https://ds3design.github.io/nextmile-tracker/fw/crowpanel7-v14.bin",
-   "size": 1731472,
-   "sha256": "fc8784e375f04bac1120e97d1e3e9e590c7069e18e7df26036d7c69f049616c0",
-   "sig": "MEUCIH5hZxB6SEHPiySAzUsmn5x0l07G5bkWoBE532hy6hMoAiEA756sBCCAU1ZOQuDQAcQ3uxMULhFLRUdzo4y5vJzrZno="
+   "url": "https://ds3design.github.io/nextmile-tracker/fw/crowpanel7-v15.bin",
+   "size": 1732400,
+   "sha256": "1100b4316d475eb5d8a7df7a8b95bcdad8077bb377865d164ea0e39b938d8236",
+   "sig": "MEYCIQDvQc1SIqpWPC1UX1khIJPOkYA0lKwIJHL816XmH0gWTAIhAK9PCHKMavRgYFJRuY7zL5vW/iDp00hmbM4TNpe6ExMo"
   }
  }
 }
