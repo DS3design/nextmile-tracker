@@ -56,17 +56,18 @@ void starlight(Px* out, int n, float t, uint32_t theme) {
   }
 }
 
-// Comet: head sweeps there and back with a smooth cosine tail. Pure position math.
+// Comet: sweeps one direction across the strip and wraps, tail trailing behind.
+// One-way motion means no reversal snap; the dark gap at wrap is invisible.
 void comet(Px* out, int n, float t, uint32_t theme) {
   const float lap = 2.2f;
-  float p = fmodf(t, lap * 2) / lap;
-  const float head = (p < 1 ? p : 2 - p) * (n - 1);
   const float tailLen = n * 0.6f;
-  const float dir = p < 1 ? -1.0f : 1.0f;  // tail trails behind motion
+  const float span = n + 2.0f * tailLen + 1.0f;
+  const float head = fmodf(t / lap, 1.0f) * span - (tailLen + 0.5f);
   for (int i = 0; i < n; i++) {
-    const float d = (i - head) * dir;      // >0 means behind the head
+    const float d = head - i;            // >0 means the head has passed (tail side)
     if (d < -0.5f || d > tailLen) { out[i] = {0, 0, 0}; continue; }
-    float b = d <= 0 ? 1.0f : 0.5f + 0.5f * cosf(d / tailLen * 3.14159265f);
+    float b = d <= 0 ? 0.5f + 0.5f * cosf(-d * 2.0f * 3.14159265f)  // smooth rise ahead of the head
+                     : 0.5f + 0.5f * cosf(d / tailLen * 3.14159265f);
     out[i] = rgb(theme, b);
   }
 }
@@ -120,7 +121,7 @@ void pace(Px* out, int n, float t, uint32_t theme) {
 }  // namespace
 
 const char* name(int e) {
-  static const char* const N[] = {"Gentle pulse", "Rainbow", "Wave", "Starlight", "Comet", "Fireworks", "Pace", "A different one every 10 minutes"};
+  static const char* const N[] = {"Gentle pulse", "Rainbow", "Starlight", "Comet", "Fireworks", "A different one every 10 minutes", "Wave", "Pace"};
   return N[e >= 0 && e < EFFECT_N ? e : 0];
 }
 
@@ -128,8 +129,13 @@ void reset() {}  // effects are pure functions of time: nothing to forget
 
 void step(Px* out, int n, uint32_t ms, int effect, uint32_t theme, bool busy) {
   if (n > MAX_LEDS) n = MAX_LEDS;
-  const float t = ms / 1000.0f;
-  if (effect == MIX) effect = (ms / 600000) % (EFFECT_N - 1);  // 10 minutes each
+  // Wrap to one day in double precision: after weeks of uptime a float `t` is
+  // so large that beat/phase arithmetic quantizes into visible jumps.
+  const float t = (float)fmod((double)ms / 1000.0, 86400.0);
+  if (effect == MIX) {  // 10 minutes each, cycling the real effects (never MIX itself)
+    static const uint8_t cycle[] = {PULSE, RAINBOW, STARLIGHT, COMET, FIREWORKS, WAVE, PACE};
+    effect = cycle[(ms / 600000) % (sizeof cycle)];
+  }
   switch (effect) {
     case RAINBOW:
       for (int i = 0; i < n; i++) out[i] = hue(t / 8 + (float)i / n);

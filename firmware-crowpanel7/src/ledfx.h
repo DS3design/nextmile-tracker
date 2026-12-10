@@ -4,7 +4,8 @@
 
 namespace ledfx {
 
-enum Effect : uint8_t { PULSE = 0, RAINBOW, WAVE, STARLIGHT, COMET, FIREWORKS, PACE, MIX, EFFECT_N };
+// IDs are stored in tracker settings — never reorder; append new effects at the end.
+enum Effect : uint8_t { PULSE = 0, RAINBOW, STARLIGHT, COMET, FIREWORKS, MIX, WAVE, PACE, EFFECT_N };
 const char* name(int e);
 
 constexpr int MAX_LEDS = 60;
