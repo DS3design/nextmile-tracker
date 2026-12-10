@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 #include <math.h>
 
-#include <Adafruit_NeoPixel.h>
+#include <driver/rmt.h>  // legacy IDF RMT driver, direct use — see stripInit/show below
 
 #include "app.h"
 #include "ledfx.h"
@@ -22,7 +22,25 @@ float stripMax() { return min(0.35f, 3.5f / stripLeds()) * (app::cfg.ledBright /
 // Calibrated on the CrowPanel 7" with the GY-2561 at 16x gain: lit room reads
 // ldr ~53 (ch0 ~6000), hand-covered ~720 (ch0 ~13), pitch dark 1000 (ch0 0).
 const int DIM_ON = 350, DIM_OFF = 200, DARK_ON = 850, DARK_OFF = 700;
-Adafruit_NeoPixel strip(10, -1, NEO_GRB + NEO_KHZ800);  // hardware confirmed WS2812-style: KHZ400 leaves every bit decoded as 1 (uniform white)
+// WS2812 strip, driven straight on the RMT peripheral. Adafruit_NeoPixel feeds the stream
+// through a translator ISR with only 64 items of RMT RAM, but a 6-LED frame needs 144, so
+// interrupts must refill mid-frame — and the RGB panel's memory traffic delays them, which
+// corrupts bits for the downstream LEDs (first LEDs fine, far end scrambles). Here the whole
+// frame is pre-encoded and loaded into 4 RMT memory blocks before transmission starts, so
+// no interrupt is ever needed mid-frame.
+const rmt_channel_t RMT_CH = RMT_CHANNEL_0;
+bool rmtReady = false;
+rmt_item32_t rmtBuf[ledfx::MAX_LEDS * 24 + 1];
+const rmt_item32_t RMT_0 = {{{32, 1, 68, 0}}}, RMT_1 = {{{64, 1, 36, 0}}};  // 80 MHz clk (div 1): 400/850 ns, 800/450 ns
+
+void stripInit(int pin) {
+  rmt_config_t config = RMT_DEFAULT_CONFIG_TX((gpio_num_t)pin, RMT_CH);
+  config.clk_div = 1;
+  config.mem_block_num = 4;  // all 256 items: whole frame fits in RAM
+  if (rmt_config(&config) != ESP_OK) return;
+  if (rmt_driver_install(RMT_CH, 0, 0) != ESP_OK) return;
+  rmtReady = true;
+}
 uint8_t tslAddr = 0;
 const uint32_t DARK_OFF_AFTER_MS = 2UL * 60 * 1000, WAKE_MS = 30UL * 1000;
 const uint32_t WX_EVERY_MS = 30UL * 60 * 1000, WX_RETRY_MS = 10UL * 60 * 1000;
@@ -53,9 +71,8 @@ ledfx::Px px[ledfx::MAX_LEDS];
 float ditherErr[ledfx::MAX_LEDS][3];
 
 void show() {
-  if (board::ledPin() < 0) return;
+  if (!rmtReady) return;
   const int n = stripLeds();
-  if (strip.numPixels() != n) strip.updateLength(n);
   const float k = 255 * stripMax();
   // Temporal dithering: at the ~35% power cap only ~89 output levels exist, so
   // plain 8-bit quantization turns slow fades into visible stepping. Carrying
@@ -69,9 +86,13 @@ void show() {
     if (err > 1) err = 1; else if (err < -1) err = -1;  // keep it bounded at long zero runs
     return out;
   };
-  for (int i = 0; i < n; i++)
-    strip.setPixelColor(i, ch(px[i].r, ditherErr[i][0]), ch(px[i].g, ditherErr[i][1]), ch(px[i].b, ditherErr[i][2]));
-  strip.show();
+  int idx = 0;
+  for (int i = 0; i < n; i++) {  // wire order per pixel: G then R then B, MSB first
+    uint32_t grb = (uint32_t)ch(px[i].g, ditherErr[i][1]) << 16 | ch(px[i].r, ditherErr[i][0]) << 8 | ch(px[i].b, ditherErr[i][2]);
+    for (int bit = 23; bit >= 0; bit--) rmtBuf[idx++].val = (grb >> bit) & 1 ? RMT_1.val : RMT_0.val;
+  }
+  rmtBuf[idx].val = 0;  // terminator ends transmission
+  rmt_write_items(RMT_CH, rmtBuf, idx + 1, true);  // wait for completion (~180 µs), next frame is 20 ms out
 }
 
 void ledWrite(uint32_t rgb, float level) {
@@ -323,10 +344,7 @@ void begin() {
     }
   }
   Serial.printf("light sensor %s\n", tslAddr ? "found" : "not found");
-  if (board::ledPin() >= 0) {
-    strip.setPin(board::ledPin());
-    strip.begin();
-  }
+  if (board::ledPin() >= 0) stripInit(board::ledPin());
   ledWrite(0, 0);
 }
 
