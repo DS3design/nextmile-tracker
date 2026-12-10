@@ -48,7 +48,7 @@ enum SetTab { T_GOAL, T_RUN, T_SCR, T_LED, T_WX, T_SYS };
 const char* const SET_TABS[] = {"GOAL", "RUNNERS", "SCREEN", "LIGHTS", "WEATHER", "SYSTEM"};
 enum SetId {
   S_PICK, S_NAME, S_GOAL, S_KINDS, S_LINK, S_DUO, S_SHARED, S_THEME, S_THEME2, S_BRIGHT, S_ADIM, S_NIGHT, S_PHOTO,
-  S_LEDON, S_LEDFX, S_BUZZ, S_PLACE, S_PLACE2, S_TZ, S_WIFI, S_OTA, S_SYNC, S_PHONE, S_ERASE
+  S_LEDON, S_LEDFX, S_LEDBRT, S_BUZZ, S_PLACE, S_PLACE2, S_TZ, S_WIFI, S_OTA, S_SYNC, S_PHONE, S_ERASE
 };
 ui::SetRow setRows[9];
 int setIds[9], setCount = 0, setTab = 0, setRunner = 0;
@@ -328,6 +328,7 @@ void loadSettings() {
   c.sharedGoal = prefs.getFloat("shared", 0);
   c.nightClock = prefs.getBool("nightclk", true);
   c.ledFx = prefs.getUChar("ledfx", ledfx::MIX);
+  c.ledBright = prefs.getUChar("ledbrt", 100);
   c.ledCount = prefs.getUChar("ledn", 10);
   c.buzzFx = prefs.getBool("buzzfx", false);
   ui::setTheme(c.theme);
@@ -832,6 +833,7 @@ void setApply(int id, int dir) {  // dir: -1 left/minus, +1 right/plus, 0 the ro
     case S_PHOTO: scanWhat = 1; scanOpen = true; break;
     case S_LEDON: c.led = c.led == 2 ? 1 : 2; break;
     case S_LEDFX: c.ledFx = (c.ledFx + dir + ledfx::EFFECT_N) % ledfx::EFFECT_N; break;
+    case S_LEDBRT: c.ledBright = constrain((int)c.ledBright + dir * 10, 10, 100); break;
     case S_BUZZ: c.buzzFx = !c.buzzFx; break;
     case S_PLACE: openEntry(id, c.place.c_str()); break;
     case S_PLACE2: openEntry(id, c.place2.c_str()); break;
@@ -905,6 +907,7 @@ void buildRows() {
     case T_LED:
       sRow(S_LEDON, ui::ROW_TOGGLE, "Lights always on", "", c.led == 2, "Off: glow 6 h on new miles");
       sRow(S_LEDFX, ui::ROW_CHOICE, "New-miles effect", ledfx::name(c.ledFx));
+      { char v[12]; snprintf(v, sizeof v, "%d%%", c.ledBright); sRow(S_LEDBRT, ui::ROW_STEP, "Light brightness", v); }
       sRow(S_BUZZ, ui::ROW_TOGGLE, "Buzzer fanfare", "", c.buzzFx, "Beeps on goals & milestones");
       break;
     case T_WX:
@@ -1317,6 +1320,7 @@ void saveSettings() {
   prefs.putFloat("shared", cfg.sharedGoal);
   prefs.putBool("nightclk", cfg.nightClock);
   prefs.putUChar("ledfx", cfg.ledFx);
+  prefs.putUChar("ledbrt", cfg.ledBright);
   prefs.putUChar("ledn", cfg.ledCount);
   prefs.putBool("buzzfx", cfg.buzzFx);
   applyBacklight();

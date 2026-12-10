@@ -18,7 +18,7 @@ namespace {
 const uint32_t FIREWORKS_MS = 2UL * 60 * 1000;  // new miles open with fireworks, then the chosen effect
 // Fixed strip: 6 LEDs, not user-configurable.
 int stripLeds() { return 6; }
-float stripMax() { return min(0.35f, 3.5f / stripLeds()); }  // about 10 LEDs at 35%: well inside USB power
+float stripMax() { return min(0.35f, 3.5f / stripLeds()) * (app::cfg.ledBright / 100.0f); }  // cap keeps USB power safe; setting scales within it
 // Calibrated on the CrowPanel 7" with the GY-2561 at 16x gain: lit room reads
 // ldr ~53 (ch0 ~6000), hand-covered ~720 (ch0 ~13), pitch dark 1000 (ch0 0).
 const int DIM_ON = 350, DIM_OFF = 200, DARK_ON = 850, DARK_OFF = 700;

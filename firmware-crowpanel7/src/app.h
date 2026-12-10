@@ -30,6 +30,7 @@ struct Settings {
   float sharedGoal = 0;   // two-runner mode: miles to reach together; 0 = both goals added up
   bool nightClock = true; // dark room: big dim clock instead of turning the screen off
   uint8_t ledFx = 5;      // ledfx::Effect after new miles' opening fireworks
+  uint8_t ledBright = 100;  // strip brightness, % of the power cap (10-100)
   uint8_t ledCount = 10;  // LEDs on the strip
   bool buzzFx = false;    // buzzer fanfare on goals/milestones (opt-in)
 };

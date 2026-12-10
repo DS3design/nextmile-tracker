@@ -191,6 +191,9 @@ void handleRoot() {
          "<label>Light effect after new miles</label><select name=ledfx>");
   for (int i = 0; i < ledfx::EFFECT_N; i++)
     b += "<option value=" + String(i) + (i == app::cfg.ledFx ? " selected>" : ">") + ledfx::name(i) + "</option>";
+  b += F("</select><label>Light brightness</label><select name=ledbrt>");
+  for (int i = 10; i <= 100; i += 10)
+    b += "<option value=" + String(i) + (i == app::cfg.ledBright ? " selected>" : ">") + String(i) + "%</option>";
   b += F("</select><button>Save</button></form>");
 
   b += F("<h2>Photo</h2><div class=dim>Pick a photo and it shows faintly behind the miles.</div>"
@@ -268,6 +271,7 @@ void handleSave() {
   c.led = server.hasArg("ledon") ? 2 : 1;
   c.nightClock = server.hasArg("nightclk");
   if (server.hasArg("ledfx")) c.ledFx = constrain(server.arg("ledfx").toInt(), 0, ledfx::EFFECT_N - 1);
+  if (server.hasArg("ledbrt")) c.ledBright = constrain(server.arg("ledbrt").toInt(), 10, 100);
   if (server.hasArg("shared")) c.sharedGoal = max(0.0f, server.arg("shared").toFloat());
   const bool duoOn = server.hasArg("duo") && !c.duo;
   c.duo = server.hasArg("duo");
