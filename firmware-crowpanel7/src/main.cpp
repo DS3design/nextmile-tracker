@@ -172,15 +172,12 @@ static uint8_t* rawFb = nullptr;
 static int rawX0 = 0, rawY0 = 0, rawW = 0;
 
 int jpegDrawRaw(JPEGDRAW* p) {
-  // Write mirrored: the display scanout is rotated 180 deg (board upside-down
-  // in the 2.0 case), so decoding each tile flipped both ways lands the frame
-  // in scanout order with no separate reverse-copy pass.
   static int rawH = 0;
   if (!rawH) rawH = lcd.height();
   for (int j = 0; j < p->iHeight; j++) {
-    uint16_t* dst = (uint16_t*)rawFb + (rawH - 1 - (rawY0 + p->y + j)) * rawW + (rawW - (rawX0 + p->x + p->iWidth));
+    uint16_t* dst = (uint16_t*)rawFb + (rawY0 + p->y + j) * rawW + (rawX0 + p->x);
     const uint16_t* srcp = (const uint16_t*)p->pPixels + j * p->iWidth;
-    for (int k = 0; k < p->iWidth; k++) dst[k] = srcp[p->iWidth - 1 - k];
+    memcpy(dst, srcp, p->iWidth * 2);
   }
   return 1;
 }
@@ -212,10 +209,6 @@ bool touched() {
   if (!lcd.getTouch(&x, &y)) return false;
 #if defined(PANEL_ST7789)
   y = lcd.height() - 1 - y;  // 2-USB boards: touch Y runs bottom-to-top
-#else
-  // board mounts rotated 180 deg in the 2.0 case: invert both touch axes
-  x = lcd.width() - 1 - x;
-  y = lcd.height() - 1 - y;
 #endif
   touchX = x;
   touchY = y;
