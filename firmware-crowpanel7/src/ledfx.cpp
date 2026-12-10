@@ -32,10 +32,11 @@ void add(Px* out, int n, float pos, Px c) {
 }
 
 // A wave of the theme colour travelling down the strip and back.
-void wave(Px* out, int n, float t, uint32_t theme) {
-  const float speed = 0.7f / n;  // laps per second scale
+void wave(Px* out, int n, double t, uint32_t theme) {
+  const double speed = 0.7 / n;  // laps per second scale
+  const float lap = (float)fmod(t * speed, 1.0);  // reduce in double: float quantizes at long uptime
   for (int i = 0; i < n; i++) {
-    float ph = t * speed * TAU - (float)i / n * TAU;
+    float ph = lap * TAU - (float)i / n * TAU;
     float b = 0.5f - 0.5f * cosf(ph);          // 0..1 smooth
     b = b * b;                                  // sharpen the crest
     out[i] = rgb(theme, 0.06f + 0.94f * b);
@@ -43,11 +44,11 @@ void wave(Px* out, int n, float t, uint32_t theme) {
 }
 
 // Starlight: every LED breathes on its own fixed period/phase — no popping.
-void starlight(Px* out, int n, float t, uint32_t theme) {
+void starlight(Px* out, int n, double t, uint32_t theme) {
   for (int i = 0; i < n; i++) {
-    const float period = 2.0f + 3.0f * hashf(i * 7 + 1);
+    const double period = 2.0 + 3.0 * hashf(i * 7 + 1);
     const float phase = hashf(i * 13 + 5);
-    float x = t / period + phase;
+    float x = (float)fmod(t / period, 1.0) + phase;
     x -= floorf(x);
     float b = 0.5f - 0.5f * cosf(x * TAU);
     b = b * b * b;  // long dim tails, brief bright peaks
@@ -58,11 +59,11 @@ void starlight(Px* out, int n, float t, uint32_t theme) {
 
 // Comet: sweeps one direction across the strip and wraps, tail trailing behind.
 // One-way motion means no reversal snap; the dark gap at wrap is invisible.
-void comet(Px* out, int n, float t, uint32_t theme) {
-  const float lap = 2.2f;
+void comet(Px* out, int n, double t, uint32_t theme) {
+  const double lap = 2.2;
   const float tailLen = n * 0.6f;
   const float span = n + 2.0f * tailLen + 1.0f;
-  const float head = fmodf(t / lap, 1.0f) * span - (tailLen + 0.5f);
+  const float head = (float)fmod(t / lap, 1.0) * span - (tailLen + 0.5f);
   for (int i = 0; i < n; i++) {
     const float d = head - i;            // >0 means the head has passed (tail side)
     if (d < -0.5f || d > tailLen) { out[i] = {0, 0, 0}; continue; }
@@ -74,16 +75,16 @@ void comet(Px* out, int n, float t, uint32_t theme) {
 
 // Fireworks on a deterministic schedule: launch k lifts off at a fixed time,
 // so any frame's pixels are closed-form — no integrator to jitter.
-void fireworks(Px* out, int n, float t, bool busy) {
+void fireworks(Px* out, int n, double t, bool busy) {
   for (int i = 0; i < n; i++) out[i] = {0, 0, 0};
-  const float interval = busy ? 0.7f : 2.2f;
-  const int kNow = (int)floorf(t / interval);
-  for (int k = kNow - 3; k <= kNow; k++) {   // only recent launches can still shine
+  const double interval = busy ? 0.7 : 2.2;
+  const uint32_t kNow = (uint32_t)floor(t / interval);
+  for (int64_t k = (int64_t)kNow - 3; k <= (int64_t)kNow; k++) {   // only recent launches can still shine
     if (k < 0) continue;
-    const float t0 = k * interval + hashf(k * 3 + 1) * interval * 0.5f;
-    const float age = t - t0;
+    const float t0 = (float)(k * interval + hashf((uint32_t)k * 3 + 1) * interval * 0.5);
+    const float age = (float)(t - t0);
     if (age < 0) continue;
-    const float burstAt = n * (0.45f + 0.45f * hashf(k * 5 + 2));
+    const float burstAt = n * (0.45f + 0.45f * hashf((uint32_t)k * 5 + 2));
     const float riseT = 0.8f;
     if (age < riseT) {                        // rocket climbing
       const float pos = burstAt * age / riseT;
@@ -93,11 +94,11 @@ void fireworks(Px* out, int n, float t, bool busy) {
     const float ba = age - riseT;             // time since burst
     if (ba > 1.0f) continue;
     const float fade = (1.0f - ba) * (1.0f - ba);
-    const Px c = hue(hashf(k * 11 + 4));
+    const Px c = hue(hashf((uint32_t)k * 11 + 4));
     if (ba < 0.08f) add(out, n, burstAt, {1.2f * fade, 1.2f * fade, 1.2f * fade});  // flash
     for (int s = 0; s < 6; s++) {
       const float dir = (s & 1) ? 1.0f : -1.0f;
-      const float v = dir * n * (0.15f + 0.35f * hashf(k * 17 + s * 7 + 3));
+      const float v = dir * n * (0.15f + 0.35f * hashf((uint32_t)k * 17 + s * 7 + 3));
       const float pos = burstAt + v * ba;
       add(out, n, pos, {c.r * fade, c.g * fade, c.b * fade});
     }
@@ -105,11 +106,10 @@ void fireworks(Px* out, int n, float t, bool busy) {
 }
 
 // Pace: a smooth metronome pulse at a runner's cadence, sweeping end to end.
-void pace(Px* out, int n, float t, uint32_t theme) {
-  const float beatsPerSec = 180.0f / 60.0f;   // 180 spm cadence
-  const float x = t * beatsPerSec;
-  const float stepPos = (x - floorf(x)) * (n - 1);
-  const bool fwd = ((int)floorf(x) & 1) == 0; // alternate direction each beat
+void pace(Px* out, int n, double t, uint32_t theme) {
+  const float x = (float)fmod(t * 3.0, 2.0);  // beats at 180 spm, reduced in double
+  const float stepPos = (x < 1 ? x : x - 1) * (n - 1);
+  const bool fwd = x < 1;                     // alternate direction each beat
   const float head = fwd ? stepPos : (n - 1) - stepPos;
   for (int i = 0; i < n; i++) {
     const float d = fabsf(i - head);
@@ -129,19 +129,24 @@ void reset() {}  // effects are pure functions of time: nothing to forget
 
 void step(Px* out, int n, uint32_t ms, int effect, uint32_t theme, bool busy) {
   if (n > MAX_LEDS) n = MAX_LEDS;
-  // Wrap to one day in double precision: after weeks of uptime a float `t` is
-  // so large that beat/phase arithmetic quantizes into visible jumps.
-  const float t = (float)fmod((double)ms / 1000.0, 86400.0);
+  // All time math stays in double precision and each effect reduces it
+  // modulo its own period: float32 quantizes after weeks of uptime, but a
+  // global time wrap snaps running animations — per-period reduction is
+  // seamless because it is the animation's own cycle.
+  const double t = (double)ms / 1000.0;
   if (effect == MIX) {  // 10 minutes each, cycling the real effects (never MIX itself)
     static const uint8_t cycle[] = {PULSE, RAINBOW, STARLIGHT, COMET, FIREWORKS, WAVE, PACE};
     effect = cycle[(ms / 600000) % (sizeof cycle)];
   }
   switch (effect) {
-    case RAINBOW:
-      for (int i = 0; i < n; i++) out[i] = hue(t / 8 + (float)i / n);
+    case RAINBOW: {
+      const float h0 = (float)fmod(t / 8.0, 1.0);
+      for (int i = 0; i < n; i++) out[i] = hue(h0 + (float)i / n);
       return;
+    }
     case PULSE: {
-      const Px c = rgb(theme, 0.2f + 0.8f * (0.5f - 0.5f * cosf(t * TAU / 2.5f)));
+      const float x = (float)fmod(t / 2.5, 1.0);
+      const Px c = rgb(theme, 0.2f + 0.8f * (0.5f - 0.5f * cosf(x * TAU)));
       for (int i = 0; i < n; i++) out[i] = c;
       return;
     }
