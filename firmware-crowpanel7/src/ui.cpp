@@ -981,7 +981,9 @@ void scan(lgfx::LovyanGFX& g, const char* title, const char* url, const char* li
   int y = wrap(g, &f_body, WHITE, 310, 140, 460, 36, line1);
   if (line2) wrap(g, &f_body, GREY, 310, y + 16, 460, 36, line2);
   char u[64];
-  const char* p = url + (strncmp(url, "http://", 7) ? 0 : 7);
+  const char* p = url;
+  if (!strncmp(p, "https://", 8)) p += 8;
+  else if (!strncmp(p, "http://", 7)) p += 7;
   snprintf(u, sizeof u, "No camera? Go to %s", p);
   text(g, &f_body, GREY, BLACK, top_center, u, 400, 380);
   if (btn) button(g, 270, 410, 260, 60, btn, PANEL, WHITE);
