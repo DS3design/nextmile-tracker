@@ -158,16 +158,41 @@ int main() {
       {18, ui::ROW_ACTION, "Refresh miles now"},
       {19, ui::ROW_ACTION, "Check for update"},
       {20, ui::ROW_ACTION, "Phone settings (QR)"},
+      {22, ui::ROW_ACTION, "User guide (QR)"},
       {21, ui::ROW_ACTION, "Erase everything", "", false, "", true},
     };
-    ui::settings(s, tabs, 6, 5, sy, 5, ""); save(s, "out7/set_system.ppm");
+    ui::settings(s, tabs, 6, 5, sy, 6, ""); save(s, "out7/set_system.ppm");
     ui::scan(s, "Link a watch", "http://192.168.1.42/link?r=1",
              "Point your phone's camera at this code and pick your watch.",
              "Your phone needs to be on your home WiFi.", nullptr); save(s, "out7/scan_link.ppm");
     ui::scan(s, "Add a photo", "http://192.168.1.42/",
              "Open the settings page on your phone, tap Photo, and pick a picture.",
              "It shows faintly behind the miles.", "REMOVE PHOTO"); save(s, "out7/scan_photo.ppm");
+    ui::scan(s, "User guide", "https://ds3design.github.io/nextmile-tracker/manual2/",
+             "Scan with your phone's camera for the full user guide.", "Works on mobile data too.", nullptr); save(s, "out7/scan_guide.ppm");
     ui::textEntry(s, "Name on the screen", "Don", 0); save(s, "out7/entry_name.ppm");
+  }
+  {
+    ui::WxDetail w;
+    w.valid = true; w.temp = 53; w.wind = 7; w.desc = "CLEAR"; strcpy(w.place, "ROSEVILLE");
+    const char* dn[10] = {"TODAY", "TUE", "WED", "THU", "FRI", "SAT", "SUN", "MON", "TUE", "WED"};
+    const int hi[10] = {58, 61, 49, 52, 57, 60, 55, 51, 48, 54}, lo[10] = {41, 44, 39, 40, 42, 45, 43, 38, 37, 41};
+    const int rn[10] = {0, 10, 70, 60, 20, 0, 0, 30, 55, 15};
+    const char* ds[10] = {"CLEAR", "PT CLOUDY", "RAIN", "RAIN", "PT CLOUDY", "CLEAR", "CLEAR", "PT CLOUDY", "RAIN", "PT CLOUDY"};
+    for (int i = 0; i < 10; i++) { w.days[i].valid = true; w.days[i].hi = hi[i]; w.days[i].lo = lo[i]; w.days[i].rain = rn[i]; w.days[i].desc = ds[i]; strcpy(w.days[i].name, dn[i]); }
+    w.ndays = 10;
+    const char* hl[24] = {"9AM", "10AM", "11AM", "12PM", "1PM", "2PM", "3PM", "4PM", "5PM", "6PM", "7PM", "8PM",
+                          "9PM", "10PM", "11PM", "12AM", "1AM", "2AM", "3AM", "4AM", "5AM", "6AM", "7AM", "8AM"};
+    const int ht[24] = {48, 51, 54, 56, 58, 58, 57, 55, 52, 49, 47, 45, 44, 43, 42, 42, 41, 41, 40, 40, 40, 41, 43, 45};
+    const int hr[24] = {0, 0, 0, 0, 10, 20, 40, 60, 70, 70, 50, 30, 20, 10, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+    for (int i = 0; i < 24; i++) { w.hours[i].temp = ht[i]; w.hours[i].rain = hr[i]; strcpy(w.hours[i].lbl, hl[i]); }
+    w.nhours = 24;
+    ui::weather(s, w, false); save(s, "out7/weather_days.ppm");
+    ui::weather(s, w, true); save(s, "out7/weather_hours.ppm");
+    w.alert = true; strcpy(w.alertText, "FLOOD WATCH UNTIL THURSDAY EVENING");
+    ui::weather(s, w, false); save(s, "out7/weather_alert.ppm");
+    UiData da = d; da.wx_alert = true; strcpy(da.wx_alertText, "FLOOD WATCH UNTIL THURSDAY EVENING");
+    ui::main(s, da); save(s, "out7/main_alert.ppm");
   }
   for (int t = 0; t < ui::themeCount(); t++) {
     char p[40];

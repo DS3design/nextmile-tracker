@@ -48,7 +48,7 @@ enum SetTab { T_GOAL, T_RUN, T_SCR, T_LED, T_WX, T_SYS };
 const char* const SET_TABS[] = {"GOAL", "RUNNERS", "SCREEN", "LIGHTS", "WEATHER", "SYSTEM"};
 enum SetId {
   S_PICK, S_NAME, S_GOAL, S_KINDS, S_LINK, S_DUO, S_SHARED, S_THEME, S_THEME2, S_BRIGHT, S_ADIM, S_NIGHT, S_PHOTO,
-  S_LEDON, S_LEDFX, S_LEDBRT, S_BUZZ, S_PLACE, S_PLACE2, S_TZ, S_WIFI, S_OTA, S_SYNC, S_PHONE, S_ERASE
+  S_LEDON, S_LEDFX, S_LEDBRT, S_BUZZ, S_PLACE, S_PLACE2, S_TZ, S_WIFI, S_OTA, S_SYNC, S_PHONE, S_GUIDE, S_ERASE
 };
 ui::SetRow setRows[9];
 int setIds[9], setCount = 0, setTab = 0, setRunner = 0;
@@ -852,6 +852,7 @@ void setApply(int id, int dir) {  // dir: -1 left/minus, +1 right/plus, 0 the ro
       snprintf(setStatusBuf, sizeof setStatusBuf, "Refreshing miles...");
       break;
     case S_PHONE: scanWhat = 2; scanOpen = true; break;
+    case S_GUIDE: scanWhat = 3; scanOpen = true; break;
     case S_ERASE:
       if (setEraseArm) return factoryReset();
       setEraseArm = true;
@@ -920,6 +921,7 @@ void buildRows() {
       sRow(S_SYNC, ui::ROW_ACTION, "Refresh miles now");
       sRow(S_OTA, ui::ROW_ACTION, "Check for update");
       sRow(S_PHONE, ui::ROW_ACTION, "Phone settings (QR)");
+      sRow(S_GUIDE, ui::ROW_ACTION, "User guide (QR)");
       sRow(S_ERASE, ui::ROW_ACTION, "Erase everything", "", false, "", true);
       { static char vbuf[24]; snprintf(vbuf, sizeof vbuf, "Firmware v%d", FW_VERSION); sRow(0, ui::ROW_LINE, vbuf); }
       break;
@@ -944,6 +946,10 @@ void drawScan() {
       ui::scan(lcd, "Add a photo", url.c_str(),
                "Open the settings page on your phone, tap Photo, and pick a picture.",
                "It shows faintly behind the miles.", LittleFS.exists("/photo.jpg") ? "REMOVE PHOTO" : nullptr);
+      break;
+    case 3:
+      ui::scan(lcd, "User guide", "https://ds3design.github.io/nextmile-tracker/manual2/",
+               "Scan with your phone's camera for the full user guide.", "Works on mobile data too.", nullptr);
       break;
     default:
       ui::scan(lcd, "Phone settings", url.c_str(), "Scan to open this tracker's settings on your phone.",

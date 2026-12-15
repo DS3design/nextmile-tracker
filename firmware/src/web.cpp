@@ -155,6 +155,7 @@ void handleRoot() {
          "<form method=post action=/wifi><button class=ghost>Change WiFi</button></form>"
          "<form method=post action=/reset onsubmit=\"return confirm('Erase WiFi, watch link and settings?')\">"
          "<button class=warn>Erase everything</button></form>"
+         "<p><a class='btn ghost' href=https://ds3design.github.io/nextmile-tracker/manual/ target=_blank>User guide</a></p>"
          "<p class=dim>Next Mile Apparel &middot; DS3design &middot; Data from ");
   b += src::label(src::kind());
   b += " &middot; v" + String(ota::version()) + " &middot; light " + String(extras::lightRaw());

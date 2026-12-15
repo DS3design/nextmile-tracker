@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf-8><title>Next Mile Tracker - User Guide</title>
+<!doctype html><html><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Next Mile Tracker - User Guide</title>
 <style>
 @page{size:letter;margin:.6in .65in .7in}
 body{font:11pt/1.45 "Helvetica Neue",Arial,sans-serif;color:#111;margin:0}
@@ -26,6 +26,7 @@ table{border-collapse:collapse;width:100%;font-size:10pt;margin:6px 0 10px}td,th
 .cover .sub{font-size:15pt;color:#e00;letter-spacing:.2em;text-transform:uppercase;margin-bottom:24px}
 .legend{counter-reset:n;list-style:none;padding:0}.legend li{counter-increment:n}.legend li:before{content:counter(n);display:inline-block;background:#e00;color:#fff;border-radius:50%;width:18px;height:18px;line-height:18px;text-align:center;font-size:9pt;font-weight:bold;margin-right:6px}
 .small{font-size:9.5pt;color:#444}
+@media screen{body{max-width:7.2in;margin:0 auto;padding:16px}.scr{max-width:4.2in}.g4 .scr{max-width:none}h1.new{break-before:auto;margin-top:34px}.cover{page-break-after:auto}}
 </style></head><body>
 
 <div class="page cover">
@@ -45,7 +46,7 @@ table{border-collapse:collapse;width:100%;font-size:10pt;margin:6px 0 10px}td,th
 <li><b>A USB phone charger</b> (any standard USB wall plug) and the USB cable that came with the tracker.</li>
 <li><b>Your home WiFi name and password.</b></li>
 <li><b>Your phone</b>, with its camera, connected to your home WiFi.</li>
-<li><b>The account your watch uses</b>, for example COROS, Garmin Connect, Suunto, Wahoo or Apple Health.</li>
+<li><b>The account your watch uses</b>, for example COROS, Garmin Connect, Fitbit, Polar, Suunto, Wahoo or Apple Health.</li>
 </ul>
 <h2>The parts</h2>
 <table>
@@ -64,7 +65,7 @@ table{border-collapse:collapse;width:100%;font-size:10pt;margin:6px 0 10px}td,th
 <li>Unplugging it is fine. It remembers everything and catches up on any runs you did while it was off.</li>
 <li><b>More help online:</b> ds3design.github.io/nextmile-tracker</li>
 </ul>
-<p class="small" style="margin-top:14px">Made by DS3design for Next Mile Apparel. Not affiliated with Garmin, Apple, COROS, Wahoo, Suunto or intervals.icu.</p>
+<p class="small" style="margin-top:14px">Made by DS3design for Next Mile Apparel. Not affiliated with Garmin, Apple, COROS, Wahoo, Suunto, Polar, Fitbit or intervals.icu.</p>
 </div>
 
 <div class="page">
@@ -89,8 +90,10 @@ table{border-collapse:collapse;width:100%;font-size:10pt;margin:6px 0 10px}td,th
 
 <div class="page">
 <h1 class=new>Linking each brand</h1>
-<h3>COROS, Suunto or Wahoo</h3>
-<p>Tap the brand, sign in with your COROS, Suunto or Wahoo account and tap <b>Allow</b>. You come back to the tracker's page, and your miles appear on the tracker within a minute.</p>
+<h3>COROS, Fitbit, Polar, Suunto or Wahoo</h3>
+<p>Tap the brand, sign in with that account and tap <b>Allow</b> (some brands say <b>Authorize</b>). You come back to the tracker's page, and your miles appear on the tracker within a minute.</p>
+<p class="small">For a Pixel Watch, tap <b>Fitbit / Pixel Watch</b> and sign in with the Google account the watch uses.</p>
+<p class="small">Polar only shares runs from after you link, so the settings page gains a <b>Miles you ran this year before linking</b> box for Polar runners — add the miles you'd already run this year there.</p>
 <div class="side"><img class="phone" src="img/phone_garmin.png" style="width:1.7in"><div><h3>Garmin</h3><ol><li>Tap <b>Open Garmin Connect</b> and sign in.</li><li>Tap <b>Create Key</b>, choose <b>1 year</b>, then copy the key. Garmin only shows it once.</li><li>Come back to the tracker's page, paste the key and tap <b>Link</b>.</li></ol><p class="small">Garmin emails you before the key runs out. Make a new key and paste it on the settings page the same way.</p></div></div>
 <div class="side"><img class="phone" src="img/phone_intervals.png" style="width:1.7in"><div><h3>intervals.icu (Zwift and more)</h3><ol><li>Make a free account at intervals.icu and connect your watch under <b>Settings &rarr; Connections</b>.</li><li>On the same Settings page, scroll to <b>Developer Settings</b> and copy your API key.</li><li>Paste it on the tracker's page and tap <b>Link</b>.</li></ol><p class="small">Connect your watch to intervals.icu directly. Runs that intervals.icu gets from Strava can't be passed on to the tracker.</p></div></div>
 <div class="side"><img class="phone" src="img/phone_apple.png" style="width:1.7in"><div><h3>Apple Watch</h3><p>Apple doesn't let other devices read your workouts over the internet, so a free iPhone Shortcut sends your miles to the tracker once a day. The tracker's page walks you through making it in the Shortcuts app, which is already on your iPhone, and gives you the tracker address to paste in.</p><p class="small">Your iPhone has to be at home on the same WiFi when the Shortcut runs.</p></div></div>
@@ -129,7 +132,7 @@ table{border-collapse:collapse;width:100%;font-size:10pt;margin:6px 0 10px}td,th
 
 <div class="page">
 <h1 class=new>Settings on the tracker</h1>
-<div class="side"><img class="scr" src="img/scr_info.png"><div><p>Tap the main screen to open this screen.</p><ul><li><b>Colors</b> switches to the next color theme each time you tap it.</li><li><b>Light</b> switches the back light between <b>New miles</b> (glows only to celebrate) and <b>Always on</b> (glows all the time, with a rainbow while celebrating).</li><li><b>The square code</b> opens the full settings page on your phone (next page).</li><li><b>Tap anywhere else</b> to go back to your miles.</li></ul></div></div>
+<div class="side"><img class="scr" src="img/scr_info.png"><div><p>Tap the main screen to open this screen.</p><ul><li><b>Colors</b> switches to the next color theme each time you tap it.</li><li><b>Light</b> switches the back light between <b>New miles</b> (glows only to celebrate) and <b>Always on</b> (glows all the time, with a rainbow while celebrating).</li><li><b>The left square code</b> opens the full settings page on your phone (next page). <b>The right one</b> opens this user guide.</li><li><b>Tap anywhere else</b> to go back to your miles.</li></ul></div></div>
 <h2>Color themes</h2>
 <div class="g4">
 <div><img class="scr" src="img/scr_theme_0.png"><div class="cap">Next Mile</div></div>
@@ -148,7 +151,7 @@ table{border-collapse:collapse;width:100%;font-size:10pt;margin:6px 0 10px}td,th
 
 <div class="page">
 <h1 class=new>Settings on your phone</h1>
-<p>Tap the tracker's screen and scan the square code with your phone's camera. Your phone has to be on your home WiFi. Change what you like and tap <b>Save</b>.</p>
+<p>Tap the tracker's screen and scan the left square code (labeled PHONE SETTINGS) with your phone's camera. Your phone has to be on your home WiFi. Change what you like and tap <b>Save</b>.</p>
 <div class="g2" style="grid-template-columns:1.55in 1.55in;justify-content:center;align-items:start">
 <img class="phone" src="img/phone_settings_top.png" style="width:1.55in"><img class="phone" src="img/phone_settings_bottom.png" style="width:1.55in">
 </div>
@@ -167,6 +170,7 @@ table{border-collapse:collapse;width:100%;font-size:10pt;margin:6px 0 10px}td,th
 <tr><td>Link a different watch</td><td>Switch to another brand or account.</td></tr>
 <tr><td>Change WiFi</td><td>Takes you back to the WiFi list, for example after a new router.</td></tr>
 <tr><td>Erase everything</td><td>Clears WiFi, the watch link and settings. Use it before giving the tracker away.</td></tr>
+<tr><td>User guide</td><td>Opens this manual online, in case the printed copy goes missing.</td></tr>
 </table>
 </div>
 
