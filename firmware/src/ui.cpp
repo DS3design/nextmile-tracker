@@ -487,19 +487,14 @@ void message(lgfx::LovyanGFX& g, const char* title, const char* line1, const cha
 void info(lgfx::LovyanGFX& g, const char* url, const char* ip, const char* ssid, bool ledAlways) {
   g.fillScreen(c(g, BLACK));
   header(g, "Settings", true);
-  qr(g, url, 18, 58, 104);
-  const char* ls[] = {"Scan to change your", "goal, screen or WiFi."};
-  lines(g, &f_body, WHITE, 140, 54, 19, ls, 2);
-  char u[40];
-  snprintf(u, sizeof u, "http://%s", ip);
-  text(g, &f_body, WHITE, BLACK, top_left, u, 140, 102);
-  char w[48];
-  snprintf(w, sizeof w, "WiFi: %s", ssid);
-  char wf[48];
-  strcpy(wf, w);
-  fit(g, &f_body, wf, 168);
-  text(g, &f_body, GREY, BLACK, top_left, wf, 140, 126);
-  text(g, &f_body, GREY, BLACK, top_left, "Data from your watch", 140, 150);
+  qr(g, url, 16, 46, 92);
+  qr(g, "https://ds3design.github.io/nextmile-tracker/manual/", 212, 46, 92);
+  text(g, &f_label, GREY, BLACK, top_center, "PHONE SETTINGS", 62, 142);
+  text(g, &f_label, GREY, BLACK, top_center, "USER GUIDE", 258, 142);
+  char u[72];
+  snprintf(u, sizeof u, "%s  -  WiFi: %s", ip, ssid);
+  fit(g, &f_body, u, 300);
+  text(g, &f_body, GREY, BLACK, top_center, u, 160, 158);
   for (int x : {18, 164}) {
     g.fillRoundRect(x, THEME_BTN_Y, 138, THEME_BTN_H, 6, c(g, PANEL));
     g.drawRoundRect(x, THEME_BTN_Y, 138, THEME_BTN_H, 6, c(g, RED));
