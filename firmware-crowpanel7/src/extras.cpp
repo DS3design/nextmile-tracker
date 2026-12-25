@@ -21,7 +21,10 @@ int stripLeds() { return 6; }
 float stripMax() { return min(0.35f, 3.5f / stripLeds()) * (app::cfg.ledBright / 100.0f); }  // cap keeps USB power safe; setting scales within it
 // Calibrated on the CrowPanel 7" with the GY-2561 at 16x gain: lit room reads
 // ldr ~53 (ch0 ~6000), hand-covered ~720 (ch0 ~13), pitch dark 1000 (ch0 0).
-const int DIM_ON = 350, DIM_OFF = 200, DARK_ON = 850, DARK_OFF = 700;
+// DARK_ON must sit below hand-covered (~713) so deliberately covering the sensor in a lit
+// room reads as dark; it still requires near-lights-out light levels (ch0 <~ 24), far dimmer
+// than any lamp-lit evening room. Hysteresis exits dark once the room brightens past ~450.
+const int DIM_ON = 350, DIM_OFF = 200, DARK_ON = 650, DARK_OFF = 450;
 // WS2812 strip, driven straight on the RMT peripheral. Adafruit_NeoPixel feeds the stream
 // through a translator ISR with only 64 items of RMT RAM, but a 6-LED frame needs 144, so
 // interrupts must refill mid-frame — and the RGB panel's memory traffic delays them, which
@@ -42,7 +45,8 @@ void stripInit(int pin) {
   rmtReady = true;
 }
 uint8_t tslAddr = 0;
-const uint32_t DARK_OFF_AFTER_MS = 2UL * 60 * 1000, WAKE_MS = 30UL * 1000;
+// 30 s of sustained darkness before the clock appears (passing shadows don't flip it).
+const uint32_t DARK_OFF_AFTER_MS = 30UL * 1000, WAKE_MS = 30UL * 1000;
 const uint32_t WX_EVERY_MS = 30UL * 60 * 1000, WX_RETRY_MS = 10UL * 60 * 1000;
 const uint32_t MILESTONE_MS = 60UL * 1000;
 
